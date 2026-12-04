@@ -1,127 +1,135 @@
-# 运行与文件说明
+# Run guide and file list
 
-这份文档是原型的运行说明和文件清单，项目介绍见 [README](../README.md)。集群作业脚本（`slurm_*.sh`、`play_session.sh`）带有本地集群的路径，没有放进仓库；下文提到作业脚本的地方指的是它们。
+This is the run guide and file list of the prototype. For the project introduction see the [README](../README.md). The cluster job scripts (`slurm_*.sh`, `play_session.sh`) contain paths of a local cluster and are not in the repository; where this guide mentions a job script, it means one of those.
 
-感知驱动稀疏世界模型（PDWM）的可玩原型。规则层决定"发生了什么"，LLM 只在 JSON schema 约束下填细节，校验器拒绝并重试，失败回退模板。LLM 从不直接改任何数字。
+The rules layer decides what happened. The LLM only fills in details under a JSON schema, a validator rejects and asks for a retry, and a template is the fallback. Outside turn updates the LLM never changes a number; in turn updates it may propose a change, which the rules check.
 
-世界是一张无限的图：每个坐标由种子确定性地生成一个聚落（hamlet / village / town），只有被玩家感知过的聚落才存在。起点 (0,0) 是手写的 Harrowmere。
+The world is an unbounded grid: each coordinate deterministically generates one settlement (hamlet / village / town) from the seed, and a settlement exists only once the player has perceived it. The start at (0,0) is the hand-written Harrowmere.
 
-## 四个精度档
+## Four tiers
 
-| 档 | 哪些聚落 | 推进方式 | 存什么 |
+| Tier | Which settlements | How it advances | What is stored |
 |---|---|---|---|
-| hot | 玩家所在 | 逐小时日程，每天结算 + LLM 叙述事件 | 全量状态 |
-| warm | 最近 7 天去过 | 每天数值结算，事件用模板写成事实（不调 LLM） | 全量状态 |
-| cold | 更久没去 | 压缩成摘要（数字 + NPC 对玩家的记忆）；回来时 `catch_up` 闭式抽样整段缺席的后果，开销与离开时长无关 | 摘要 |
-| latent | 没去过 | 不存在 | 种子 |
+| hot | The player's settlement | Hourly schedules, daily settlement, events narrated by the LLM | Full state |
+| warm | Visited in the last 7 days | Daily numeric settlement, events written as facts through templates (no LLM call) | Full state |
+| cold | Not visited for longer | Compressed into a summary (numbers plus what each NPC remembers of the player); on return `catch_up` samples the consequences of the whole absence in closed form, at a cost independent of its length | Summary |
+| latent | Never visited | Does not exist | Seed |
 
-宏观层（`macro.py`）是纯函数：势力间是否交战、区域是否闹瘟疫、收成、君主更替都只依赖（世界种子，区域，月份），谁在什么时候问都一样，所以冷聚落的追赶和热聚落的逐日结算互相一致。宏观层只向聚落输出压力参数（物价、营收、瘟疫、征兵、路况、难民），不点名任何个人；它的编年史条目作为"消息"进入传闻系统。
+The macro layer (`macro.py`) is made of pure functions: whether factions are at war, whether a region has plague, the harvest, and successions depend only on (world seed, region, month). The answer is the same whoever asks and whenever, so the catch-up of a cold settlement and the day-by-day settlement of a hot one agree. The macro layer only sends pressure parameters to settlements (prices, revenue, plague, conscription, road safety, refugees) and never names a person. Its chronicle entries enter the rumor system as news.
 
-## 文件
+## Files
 
-| 文件 | 作用 |
+| File | Role |
 |---|---|
-| `gen.py` | 聚落生成器：坐标 + 种子 → 地点目录、NPC、亲属、宿怨、商品、风味段落；道路（对称、确定）；名字表 |
-| `macro.py` | 宏观层：势力、区域（3×3 聚落一格）、战争 / 瘟疫 / 收成 / 继位，`region_params`、`news`、`describe` |
-| `atlas.py` | 聚落容器与四档精度：`ensure / set_hot / leave / hibernate / wake / new_day / catch_up` |
-| `world.py` | 单个聚落的规则层：日程、店铺经济、触发器（关店、换东家重开、找工作、争吵、风暴、意外之财、染病、病亡、征兵、难民、涨价）、校验器、压缩 / 恢复；含手写的 Harrowmere |
-| `llm.py` | vLLM OpenAI 接口客户端（guided JSON）、后台事件实例化算子的 schema 与提示词、mock |
-| `game.py` | 可玩循环：场景渲染 / 动作解析 / NPC 对话 / 离开时的 State Patch / 事实与传闻传播 / 渗透限流 / 跨聚落旅行与传闻携带。`python game.py --mock` 可直接玩 |
-| `affordances.py` | 动作空间：规则拥有 13 个效果原语和上限；动作是数据，由 LLM 在开局按世界观批量生成、游戏中按需提议（校验后缓存）；四个预写动作包只作兜底。每个动作对地点有 0–1 权重，权重 0 不进解析枚举 |
-| `setup.py` | 开局设定算子：自由文本 → 校验过的主题包（名字池、势力、起点组成、时代、暴力等级、有无魔法） |
-| `env.py` | 环境血肉：每个地点的固定外观是规则定的视觉规格（材质按地形、年代按聚落最老的记忆、状况按店铺现金和开关、两件固定陈设按地点类型抽、光线按时辰、天气按季节逐日抽、声响气味按类型），LLM 首次到访时只写一次外观（校验：必须点名两件陈设、不许人名、不许数字），之后场景渲染器只拿规格。`scene_visual()` 把每一幕压成一个与渲染器无关的 dict，`visual_prompt()` 展平成提示串：今天给文字模型，以后同一份给扩散模型出图，规则层不动 |
-| `lore.py` | 血肉层：聚落的过去（起源、旧事、地标、习俗、俗语）和每个人的故事（来历、想要、害怕、秘密、对他人的看法、亲历的旧事）。规则定结构（秘密种类由钱、宿怨、亲属、合群度决定并绑定真实的人；看法的褒贬由关系值决定），LLM 首次感知 / 首次交谈时各写一次，校验（必须点名绑定的人和地点、不许数字、不许名单外的名字、秘密不得漏进其他字段、第二人称），模板兜底。秘密解锁是规则：关系值 + 2 × 帮过的忙 ≥ 门槛。吐露之后规则按秘密种类开一条后续任务（quests.py `followup_secret`），完成时改数字：还债（两人关系 +2）、劝和（宿怨双向 +3、三十天冷却、"和好"进传闻）、劝留（否则十四天后真的离开，`world["departures"]`）、探望亲属、送信 |
-| `playtest.py` | 自动试玩：s1–s4 脚本场景、s5–s6 LLM 扮演玩家、s7 出门一周再回来、s8 三跳出去 40 天再回来 |
-| `audit.py` | 用 LLM 当裁判，逐条审计 NPC 台词 / 场景描述是否说了上下文里没有的事 |
-| `server.py` + `static/index.html` | 网页界面：SVG 小镇地图 + 文字面板，仅标准库 |
-| `run_smoke.py` | 早先的 R 臂 / F 臂对照实验 |
+| `gen.py` | Settlement generator: coordinate + seed → place catalogue, NPCs, kin, feuds, goods, flavor text; roads (symmetric, deterministic); name tables |
+| `macro.py` | Macro layer: factions, regions (3×3 settlements each), war / plague / harvest / succession, `region_params`, `news`, `describe` |
+| `atlas.py` | Settlement container and the four tiers: `ensure / set_hot / leave / hibernate / wake / new_day / catch_up` |
+| `world.py` | Rules layer of one settlement: schedules, shop economy, triggers (shop closes, reopens under a new owner, finding work, quarrel, storm, windfall, illness, death, conscription, refugees, price rise), validators, compress / restore; includes the hand-written Harrowmere |
+| `llm.py` | Client for a vLLM OpenAI endpoint (guided JSON), schemas and prompts of the operators, the mock model |
+| `game.py` | Playable loop: scene rendering / action parsing / NPC dialogue / state patch on leaving a conversation / facts and rumor spread / rate limit on what reaches the player / travel between settlements and the rumors carried along. `python game.py --mock` plays directly |
+| `turns.py` | Turn updates: each person's view, the `turn` and `react` operators, adjudication |
+| `affordances.py` | Action space: the rules own 13 effect primitives and their caps; actions are data, generated by the LLM in a batch at the start to fit the setting and proposed on demand during play (validated, then cached); four pre-written action packs are only a fallback. Each action has a 0–1 weight per place, and weight 0 keeps it out of the parser's choices |
+| `setup.py` | Opening-setting operator: free text → a validated theme pack (name pools, factions, composition of the start, era, violence level, magic or not) |
+| `env.py` | Environment: the fixed look of each place is a visual spec set by the rules (materials by terrain, age by the settlement's oldest memory, condition by the shop's cash and whether it is open, two fixed furnishings drawn by place type, light by hour, weather drawn daily by season, sounds and smells by type). The LLM writes the look once on the first visit (validated: must name both furnishings, no person names, no numbers), and afterwards the scene renderer only receives the spec. `scene_visual()` reduces each scene to a renderer-independent dict and `visual_prompt()` flattens it into a prompt string: today for a text model, later the same for a diffusion model, with no change to the rules |
+| `lore.py` | Lore: a settlement's past (origin, old events, landmarks, customs, sayings) and each person's story (background, want, fear, secret, opinions of others, old events they lived through). The rules fix the structure (the kind of secret follows from money, feuds, kin and sociability and is bound to real people; the sign of an opinion follows from the relationship value). The LLM writes each once, on first perception or first conversation, with validation (must name the bound people and places, no numbers, no names outside the list, the secret must not leak into other fields, second person) and a template fallback. Unlocking a secret is a rule: relationship + 2 × favors done ≥ threshold. After a secret is confided the rules open a follow-up task by its kind (`followup_secret` in quests.py), and completing it changes numbers: a debt repaid (the two people +2), a reconciliation (feud +3 both ways, thirty-day cooldown, the news enters the rumors), a plea to stay (otherwise the person really leaves after fourteen days, `world["departures"]`), a visit to kin, a letter delivered |
+| `quests.py` | Tasks and the main quest |
+| `layout.py` | Deterministic town map for the 2D client: ground, buildings, standing spots, exits |
+| `playtest.py` | Automated playtests: s1–s4 scripted scenarios, s5–s6 an LLM plays the player, s7 a week away and back, s8 three hops out for 40 days and back |
+| `audit.py` | An LLM judge checks each NPC line and scene description for claims not present in the context |
+| `server.py` + `static/` | Web interface, standard library only: `static/index.html` is the text client, `static/town2d.html` the 2D client |
+| `run_smoke.py` | An earlier comparison of two arms (R and F) |
+| `tests.py` | Offline tests |
 
-## 起模型服务
+## Serving the model
 
 ```bash
-# 需要一张放得下 8B 模型的 GPU，环境里装好 vllm
+# needs a GPU that fits an 8B model and an environment with vllm installed
+export PYTHONNOUSERSITE=1
 python -m vllm.entrypoints.openai.api_server \
   --model Qwen/Qwen3-8B --served-model-name m --port 8021 \
   --max-model-len 8192 --gpu-memory-utilization 0.92 --dtype bfloat16
 ```
 
-注意：schema 里不要放 `maxLength` / `maxItems`，否则 xgrammar 每 token 掩码从 0.04 ms 变成 194 ms。长度一律在校验器里管。
+Note: do not put `maxLength` / `maxItems` in a schema, or the per-token mask of xgrammar goes from 0.04 ms to 194 ms. Lengths are enforced in the validators.
 
-## 测评套件（冻结）
+## Evaluation suite (frozen)
 
-`suite.py` 定义冻结的套件：种子 0、16 个场景、评审协议；`python suite.py --lock` 记录每个场景脚本的源码哈希，`python suite.py` 验证没有漂移（作业脚本每次先验证，漂移时在日志里警告，结果不可比）。三类指标：
-- `metrics.py <结果目录>`：客观计数（输入数、每输入秒数和 token、前台调用数、回退、校验器命中、往事 / 故事 / 环境写成与模板的比例、吐露次数）。
-- `review.py`：绝对评审（按类型的投诉数、1–10 趣味分），保留用于和前面的轮次衔接；小模型打绝对分几乎没有分辨力。
-- `pairwise.py --a 参考轮 --b 本轮`：同样输入下两份记录二选一，交换顺序各判一次，两次一致才算赢；作业脚本设 `PAIR_REF=game_Qwen3-8B_yyNN` 自动跑。
-- `claims.py --dir <结果目录>`：断言级忠实度。每句 NPC 台词和场景拆成原子断言，对照该次调用的结构化上下文判 支持 / 无依据 / 矛盾，输出 npc / scene 两类的比例；`--sample 轮次目录… --n 300` 抽校准样本，`--label` 在终端自己标（s/u/c），`--agree` 报模型与自标的一致率和 kappa。
-- `probe.py --out <目录>`：一致性探针。同一个 NPC 被问同一组身世问题两次（同一局隔两天 within；同一世界另起一局 cross），每人再被问镇子旧事、相邻两人的说法互相比较（cross_npc）；`--judge <目录>` 让评审只判两份回答在事实上 相同 / 相容 / 矛盾，输出每个条件（full / no_flesh）的矛盾率。这是"规则决定、LLM 填词 → 前后一致"这条主张的直接量化。
-- 消融：`playtest.py --no-flesh`（无往事 / 传记 / 秘密）、`--no-env`（无地点外观）；作业脚本 `VARIANTS="full noflesh noenv"` 一次跑完，分别写到 `game_<模型><TAG>_noflesh` 等目录。
-- 独立评审：作业脚本设 `JUDGE=Qwen3-14B` 时，审计 / 评分 / 断言 / 成对比较都在游戏模型跑完后换评审模型来做，文件名加后缀 `_Qwen3-14B`，不覆盖自评结果；`JUDGE_DIRS` 重判旧轮次，`PAIRS="参考:本轮 …"` 指定成对比较，`PROBE=probe_yyNN` 顺带跑探针。
-- `server.py --ab`：盲测自玩。每局随机抽条件（完整血肉层 / 无血肉层），界面一样，每次输入连同时间戳、谈过的人数、发现的秘密数、完成的任务数写进 `playlog.jsonl`；想停的时候再开 `/api/reveal` 看条件。
-一个人能做的校准：自己标 300 条原子断言（支持 / 无依据 / 矛盾）校准审计器，标 100 对二选一校准成对评审；"好玩"用盲测自玩（网页端随机条件、行为日志）和行为代理指标（有效能动性、轨迹分歧、可达后果数）代替被试实验。
+`suite.py` defines the frozen suite: seed 0, 16 scenarios, the review protocol. `python suite.py --lock` records a source hash for each scenario script and `python suite.py` verifies that nothing drifted (the job script verifies first every time and warns in the log on drift, in which case results are not comparable). The measures:
+- `metrics.py <result dir>`: objective counts (number of inputs, seconds and tokens per input, foreground calls, fallbacks, validator hits, share of pasts / stories / looks written versus templated, number of confidences).
+- `review.py`: absolute review (complaints by type, a 1–10 fun score), kept for continuity with earlier rounds; a small model has almost no resolution on absolute scores.
+- `pairwise.py --a <reference round> --b <this round>`: a two-way choice between two records of the same inputs, judged once in each order, and a win only when both orders agree; the job script runs it when `PAIR_REF=game_Qwen3-8B_yyNN` is set.
+- `claims.py --dir <result dir>`: claim-level faithfulness. Each NPC line and scene is split into atomic claims, and each is judged supported / unsupported / contradicted against the structured context of that call, giving the shares for NPC lines and scenes. `--sample <round dirs…> --n 300` draws a calibration sample, `--label` lets you label it in the terminal (s/u/c), and `--agree` reports agreement and kappa between the model and your labels.
+- `probe.py --out <dir>`: consistency probe. The same NPC is asked the same biography questions twice (two days apart in one game, "within"; in a fresh game of the same world, "cross"), and each person is also asked about the town's past so that two neighbours' accounts can be compared ("cross_npc"). `--judge <dir>` has the judge decide only whether two answers are factually the same / compatible / contradictory, and reports the contradiction rate per condition (full / no_flesh). This quantifies the claim that rules deciding and the LLM wording leads to consistency.
+- Ablations: `playtest.py --no-flesh` (no pasts, biographies or secrets) and `--no-env` (no place looks); the job script with `VARIANTS="full noflesh noenv"` runs all three into directories such as `game_<model><TAG>_noflesh`.
+- Independent judge: with `JUDGE=Qwen3-14B` in the job script, the audit, scoring, claims and pairwise comparison are done by the judge model after the game model has finished, with the suffix `_Qwen3-14B` on file names so that self-judged results are not overwritten. `JUDGE_DIRS` re-judges old rounds, `PAIRS="reference:this …"` names the pairs, and `PROBE=probe_yyNN` runs the probe as well.
+- `server.py --ab`: blinded self-play. Each game draws a hidden condition (full lore / no lore) with an identical interface, and every input is written to `playlog.jsonl` with a timestamp and counters (people talked to, secrets found, tasks done). Open `/api/reveal` when you want to stop and see the condition.
 
-## 本地玩
+Calibration one person can do alone: label 300 atomic claims (supported / unsupported / contradicted) to calibrate the auditor, and label 100 pairs to calibrate the pairwise judge. "Fun" is approached through blinded self-play (random condition in the web client, behaviour log) and behavioural proxies (effective agency, trajectory divergence, number of reachable consequences) in place of a study with participants.
+
+## Playing locally
 
 ```bash
-# 模型在远程机器上时，先把它的 8021 端口隧道到本机
-ssh -L 8021:NODE:8021 <登录节点>
-python3 server.py --url http://localhost:8021 --port 8600   # 然后打开 http://localhost:8600
-python3 game.py --url http://localhost:8021                  # 或命令行版
+# when the model runs on a remote machine, first tunnel its port 8021 to this machine
+ssh -L 8021:NODE:8021 <login node>
+python3 server.py --url http://localhost:8021 --port 8600   # then open http://localhost:8600
+python3 game.py --url http://localhost:8021                  # or the command-line client
 ```
 
-不接模型时加 `--mock` 看流程。
+Add `--mock` to see the flow without a model.
 
-## 命令
+## Commands
 
-自由文本会经过解析算子；斜杠命令绕过 LLM：`/move <地点>`、`/travel <north|south|east|west>`（走几天的路到相邻聚落）、`/map`、`/talk <id> <话>`、`/ask <id> <话题>`、`/buy <物品>`、`/give <id> <n> coins`、`/help <id>`、`/insult <id>`、`/threaten <id>`、`/work`、`/wait`、`/endturn`（开着回合更新时：走到下一个整三点，见"回合更新"）、`/sleep`、`/look`、`/journal`。
+Free text goes through the parse operator. Slash commands bypass the LLM: `/move <place>`, `/travel <north|south|east|west>` (several days on the road to the neighbouring settlement), `/map`, `/talk <id> <words>`, `/ask <id> <topic>`, `/buy <item>`, `/give <id> <n> coins`, `/help <id>`, `/insult <id>`, `/threaten <id>`, `/work`, `/wait`, `/endturn` (with turn updates on: advance to the next turn hour, see "Turn updates"), `/sleep`, `/look`, `/journal`.
 
-旅行途中每天扣 2 枚硬币口粮，战区道路可能遇劫；到达时你离开的聚落里最响亮的两件事会以"从 X 来的旅人说……"的形式跟着你，你的恶名（威胁过人）也会先你一步传到。
+Each day on the road costs 2 coins of provisions, and a road through a war zone may bring robbers. On arrival the two loudest events of the settlement you left follow you as "a traveler from X says …", and your bad name (if you threatened someone) arrives before you.
 
-## 自动试玩与审计
+## Automated playtests and audit
 
 ```bash
 python3 playtest.py --url http://localhost:8021 --out outputs/game_Qwen3-8B
 python3 audit.py    --url http://localhost:8021 --dir outputs/game_Qwen3-8B
 ```
 
-## 动作空间（可供性）
+## Action space (affordances)
 
-动作不是预先枚举的。规则只拥有效果原语（关系 ±3、心情、钱 ±10、从对方拿钱、物品、治愈、受伤、关店、杀人、占卜）和前提枚举；LLM 把动作写成数据：在哪些地点可做（0–10 权重）、前提、成功率、耗时、成功和失败的效果、是否留下目击。开局按世界观生成一批，游戏中玩家做了没定义的事就当场提议一条（或给出世界内的拒绝理由），通过校验后缓存进这个世界。校验器按设定里的暴力等级和有无魔法拒绝越界原语，按上限夹幅度。成功率按"这里常不常见"折算。
+Actions are not enumerated in advance. The rules own only the effect primitives (relationship ±3, mood, coins ±10, taking coins from the other person, items, healing, injury, closing a shop, killing, divination) and the list of preconditions. The LLM writes actions as data: at which places it can be done (weight 0–10), preconditions, success rate, duration, effects on success and on failure, and whether it leaves witnesses. A batch is generated at the start to fit the setting, and when the player tries something undefined during play, one action is proposed on the spot (or a refusal with an in-world reason), validated, and cached into this world. The validator rejects primitives beyond the setting's violence level and magic flag and clamps magnitudes to the caps. The success rate is scaled by how common the action is at this place.
 
-## 主线与任务
+## Main quest and tasks
 
-开局规则生成"你为何而来"：找一位写过最后一封信的亲属，目的地在两条路之外；起点的客栈老板知道他走哪条路，市集商人知道他要去哪，中途聚落的摊主记得他经过；他作为居民真实生活在目的地，找到后托你带信回去。日常任务（quests.py）由 NPC 在被问到"有活吗 / 需要帮忙吗"时按规则发放：带货、送信、传话、探望回报、顶班；酬金和期限由规则定，LLM 只负责把请求说出口（校验器要求台词必须提到任务）。
+At the start the rules generate why you came: to find a relative who wrote one last letter, whose destination lies two roads away. The innkeeper at the start knows which road they took, the market trader knows where they were going, and a stallholder in the settlement on the way remembers them passing. The relative really lives at the destination as a resident, and once found asks you to carry a letter back. Everyday tasks (quests.py) are handed out by NPCs under the rules when asked "any work?" or "need a hand?": carry goods, deliver a letter, pass on a message, visit and report back, cover a shift. Reward and deadline are set by the rules; the LLM only voices the request (the validator requires the line to mention the task).
 
-## 迭代工具
+## Iteration tools
 
-- `playtest.py`：s1–s4 脚本场景、s5/s6/s14–s17 模型扮演玩家（好奇者、找茬者、跑商、交友、侦探、漫游者）、s7/s8 旅行与冷档追赶、s9/s10/s12 开局设定、s11 动作空间、s13 自然语言玩家、s18 任务、s19/s20 主线与全弧、s21 传记作者（问来历 / 想要 / 害怕 / 镇史 / 看法，帮忙后套秘密）、s22 模型扮演"收集故事的人"。
-- `review.py`：LLM 评审读记录，按矛盾 / 重复 / 空泛 / 无响应 / 困惑 / 无聊 / bug 归类抱怨，输出 review.json；用于定位问题，每条人工核对后再改。
+- `playtest.py`: s1–s4 scripted scenarios; s5/s6/s14–s17 the model plays the player (the curious one, the troublemaker, the trader, the friend-maker, the detective, the wanderer); s7/s8 travel and cold-tier catch-up; s9/s10/s12 opening settings; s11 action space; s13 a natural-language player; s18 tasks; s19/s20 the main quest and the full arc; s21 a biographer (asks about background / want / fear / town history / opinions, and draws out the secret after a favor); s22 the model plays "a collector of stories".
+- `review.py`: an LLM reviewer reads the record and sorts complaints into contradiction / repetition / vagueness / unresponsive / confusion / boredom / bug, written to review.json. It is used to locate problems; each one is checked by hand before a change.
 
-## 2D 版（2026-11-27）
+## 2D client (2026-11-27)
 
-同一个后端的第二个页面：俯视地图上走动，走到人身边交谈，走进地点买卖、干活、过夜，从路口去别的聚落。页面不含任何规则，只画后台给的状态、把玩家的动作发回去。
+A second page on the same backend: walk on a top-down map, talk to a person by walking up to them, enter a place to trade, work or stay the night, and leave for other settlements at the road exits. The page contains no rules. It draws the state the backend sends and sends the player's actions back.
 
 ```
-python3 server.py --mock --port 8600                        # 假模型，本机即可，打开 http://localhost:8600/2d
-python3 server.py --url http://localhost:8021 --port 8600   # 真模型
+python3 server.py --mock --port 8600                        # mock model, runs on any machine, open http://localhost:8600/2d
+python3 server.py --url http://localhost:8021 --port 8600   # real model
 ```
 
-- 文件：`layout.py`（由聚落数据确定性地排出城镇地图：地面、建筑、站位、出口）、`static/town2d.html`（页面）、`server.py` 的 `/2d` 路由和新增字段（`layout`、`here`、`mode`、`last`）、`game.py` 的 `act(text, target=None)`（玩家正面对着谁）。规格见 `docs/town2d_client_spec.md`。
-- 操作：方向键或 WASD 走路，点地图也能走；E 交谈、进入地点、在此行动；P 打开所在地点的面板；J 日志；M 道路；/ 或 T 打字。
-- 进入地点要按 E：每次进入花一小时游戏时间，真模型下还要等一两秒写场景。
-- 按钮发的是斜杠命令，不经过解析算子；在对话框里打字才走解析算子，并带上对话对象。
-- 右栏"幕后"列出每一步调用了哪些算子、几次、几秒、重写和模板回退各几次。
-- 无浏览器自动化时的检查办法：页面带 `?auto=` 测试钩子，例如 `http://localhost:8611/2d?auto=reset:0;goto:market;enter;key:p;btn:buy:salt`，用 Chrome 的 `--headless=new --virtual-time-budget=12000 --screenshot=...` 或 `--dump-dom` 跑，结果写在页面的 `#autolog` 和 `#errlog` 里。
+- Files: `layout.py` (a deterministic town map from the settlement's data: ground, buildings, standing spots, exits), `static/town2d.html` (the page), the `/2d` route and the added fields in `server.py` (`layout`, `here`, `mode`, `last`), and `act(text, target=None)` in `game.py` (who the player is facing). The spec is `docs/town2d_client_spec.md`.
+- Controls: arrow keys or WASD to walk, or click on the map; E to talk, enter a place, or act here; P opens the panel of the current place; J journal; M roads; / or T to type.
+- Entering a place needs E: each entry costs one game hour, and with a real model also a second or two while the scene is written.
+- Buttons send slash commands and bypass the parse operator. Only text typed in the dialogue box goes through the parse operator, together with the person being addressed.
+- The "behind the scenes" tab in the right column lists which operators ran at each step, how many calls, how many seconds, and how many rewrites and template fallbacks.
+- The interface labels of this page are in Chinese.
+- Checking without browser automation: the page has an `?auto=` test hook, for example `http://localhost:8611/2d?auto=reset:0;goto:market;enter;key:p;btn:buy:salt`. Run it with Chrome's `--headless=new --virtual-time-budget=12000 --screenshot=...` or `--dump-dom`; results are written into `#autolog` and `#errlog` on the page.
 
-## 回合更新（2026-11-29）
+## Turn updates (2026-11-29)
 
-每过 3 个游戏小时（06、09、12、15、18、21 点，一天六次），玩家所在聚落里每个活着、在镇上、没有卧病的人各自以本人的身份行动一次，像文明系列里按下"结束回合"之后世界自己往前走。夜里没有回合更新，只有规则；赶路的日子也没有。
+Every 3 game hours (06, 09, 12, 15, 18 and 21, six times a day), every person in the player's settlement who is alive, in town and not ill in bed acts once in character, the way the world moves on after "end turn" in a Civilization game. There are no turn updates at night, only rules, and none on travel days.
 
-- 三步：① 算子 `turn`，每人一次调用，只看得到这个人自己知道的东西（身份、心情、钱、所在地点和同处的人、他知道的最近 6 件事、上一回合的打算、最近做过什么、能去的地点），写出想法、举动、说的话，并最多提出一个硬效果（`give_coins` 给钱、`ask_coins` 讨钱、`tell_fact` 转告一件事、`go_to` 去别处）；② 算子 `react`，被人找上的人每人一次调用，决定顺不顺着来、回什么话、好感变多少；③ 规则裁定并落账。
-- 分工：心情、打算、对别人的好感归模型，照写；钱、谁知道哪件事、人在哪里归规则，模型只能提出，规则核对后照办或者丢掉（钱不够就按有的给，对方不答应就不给，自己不知道的事转告不了，关着门的地方去不了）。每次回合更新前后全镇加玩家的钱数必须相等，代码里有断言。
-- 留下什么：每人一条由规则写的经历（`log`，留最近 8 条，钱数写成英文单词不写数字）和模型写的打算（`intent`）；之后玩家找这个人说话，这两样会进回复算子的上下文。钱真的换了手、讨钱被拒、或者对方好感一次变了 2，才记成一条事实（类型 `doing`），在场的人都知道，之后照原有的流言规则传开。
-- 玩家看到什么：只有发生在自己所在地点、有对象或有硬效果的举动，每回合最多 3 条，冲着玩家来的一定显示；别处的事只能靠流言和交谈知道。睡觉、休息期间不显示。
-- 开关：`Game(..., turns=False)` 默认关，关着时行为和以前完全一样；`server.py` 和 `game.py` 的命令行默认开，加 `--no-turns` 关掉。
-- 命令 `/endturn`：让时间走到下一个整三点（1 到 3 小时），只在开着回合更新时有效。2D 页面顶栏有"结束回合"按钮和回合数，右栏"幕后"里"这一回合每个人做了什么"列出最近一个回合里每个人的想法、举动、话、硬效果和规则有没有照办、对方的回应（这是幕后视角，不是玩家知道的事）。
-- 代价：真模型下每次回合更新是 N 次 `turn` 调用加若干次 `react` 调用（N 为镇上人数，每个阶段 8 路并发），另外每回合最多补写 2 份还没有的人物身世；假模型下每第五次 `turn` 调用会让那个人对身边第一个人说一句占位的话，其余照旧过日子。
-- 文件：`turns.py`（视图、三个阶段）、`llm.py`（两个算子的 schema、提示词、假模型）、`world.py`（校验 `check_turn` / `check_react`、`scheduled_location` 读 `world["moves"]`）、`game.py`（开关、`advance_hour` 里的钩子、`/endturn`、回复上下文）。规格见 `docs/turn_update_spec.md`。
+- Three steps: (1) operator `turn`, one call per person, which sees only what this person knows (identity, mood, coins, the place and the people there, the latest 6 things they know, last turn's intention, what they did recently, the places they can go) and writes a thought, a deed and spoken words, and proposes at most one hard effect (`give_coins`, `ask_coins`, `tell_fact`, `go_to`); (2) operator `react`, one call per person who was approached, which decides whether to go along, what to answer, and how much their regard changes; (3) the rules adjudicate and book the result.
+- Division of labour: mood, intention and regard for others belong to the model and are stored as written. Coins, who knows which fact, and where a person is belong to the rules: the model can only propose, and the rules check and then carry out or drop the proposal (too few coins means giving what there is, no consent means no coins, a fact the person does not know cannot be passed on, a closed place cannot be entered). The total coins of the town plus the player must be equal before and after each turn update; the code asserts it.
+- What remains: for each person a line written by the rules about what happened (`log`, the latest 8 kept, coin amounts as English words, not digits) and the intention written by the model (`intent`). When the player later talks to this person, both enter the context of the reply operator. A fact (type `doing`) is recorded only when coins really changed hands, a request for coins was refused, or someone's regard changed by 2 in one step. The people present know it, and it then spreads by the existing rumor rules.
+- What the player sees: only deeds at the player's own place that have a target or a hard effect, at most 3 per turn, and always those aimed at the player. Anything elsewhere is learned through rumors and conversation. Nothing is shown while sleeping or resting.
+- Switch: `Game(..., turns=False)` is off by default, and with it off behaviour is exactly as before. The command lines of `server.py` and `game.py` turn it on by default; add `--no-turns` to turn it off.
+- Command `/endturn`: advances time to the next turn hour (1 to 3 hours), only with turn updates on. The 2D page has an "end turn" button and a turn counter in the header, and the "behind the scenes" tab lists for the last turn each person's thought, deed, words, hard effect, whether the rules carried it out, and the other person's response (a behind-the-scenes view, not something the player knows).
+- Cost: with a real model each turn update is N `turn` calls plus some `react` calls (N is the number of people in town, 8 concurrent calls per phase), plus at most 2 missing biographies written per turn. With the mock model every fifth `turn` call makes that person say a placeholder line to the first person nearby, and everyone else has an ordinary day.
+- While the player sleeps or rests, only the 06:00 update runs each day.
+- Files: `turns.py` (views, the three phases), `llm.py` (schemas and prompts of the two operators, the mock model), `world.py` (validators `check_turn` / `check_react`, `scheduled_location` reading `world["moves"]`), `game.py` (the switch, the hook in `advance_hour`, `/endturn`, the reply context). The spec is `docs/turn_update_spec.md`.

@@ -1,176 +1,176 @@
-# PDWM：感知驱动的稀疏世界模型
+# PDWM: Perception-Driven Sparse World Model
 
-PDWM 是一个由本地小模型驱动的第一人称交互世界：每隔几个游戏小时，模型代入世界里的每个人去想、去说、去做，钱、物、生死这些账目由规则核对。它是一个概念项目，目前有一个可以玩的原型，包括文字版和 2D 地图版。
+PDWM is a first-person interactive world driven by a small local language model. Every few game hours the model takes on each person in the world and decides what they think, say and do, while the rules keep the books: money, goods, life and death. It is a concept project. There is a playable prototype with a text client and a 2D map client.
 
-## 核心想法
+## Core idea
 
-项目回答两个问题：语言模型在一个持续运行的世界里该有多大权限，一个无限大的世界该把算力花在哪里。答案是两条原则。
+The project answers two questions: how much authority a language model should have in a world that keeps running, and where an unbounded world should spend its compute. The answer is two principles.
 
-**模型管软的，规则管硬的。** 人的情绪、打算、对别人的看法、说什么做什么，都由模型代入这个人来决定。钱、物品、店铺归属、生死、人在哪、谁知道什么，由规则计算。模型可以提出要动这些账目，规则核对后才生效。
+**The model owns soft state, the rules own hard state.** A person's mood, intentions, opinion of others, and what they say and do are decided by the model playing that person. Money, items, shop ownership, life and death, where a person is, and who knows what are computed by the rules. The model may propose a change to these books, and the change takes effect only after the rules check it.
 
-**算力跟着玩家的感知走。** 玩家所在的聚落里，每个人每回合都由模型代入更新。离玩家越远的地方更新越稀疏，没去过的地方根本不存在，第一次被感知时才生成。
+**Compute follows the player's perception.** In the settlement where the player is, the model plays every person every turn. Places further from the player update more sparsely, and places the player has never been to do not exist: they are generated the first time they are perceived.
 
-硬状态不交给模型，是因为早期试过：让 8B 模型直接改数字，几乎每一步都出错，世界跑几天就对不上账。
+Hard state is kept away from the model because an early version tried the opposite. When an 8B model edited the numbers directly, nearly every step had an error, and after a few game days the books no longer added up.
 
-## 结构图
+## Structure
 
 ```mermaid
 flowchart LR
-    P["玩家"]
-    subgraph R["规则：管硬状态"]
-        R1["账目：钱、物品、店铺、生死、位置、谁知道什么"]
-        R2["裁决：核对模型提出的变动"]
-        R3["时间：回合、每日结算、按月大势"]
+    P["Player"]
+    subgraph R["Rules: hard state"]
+        R1["Books: coins, items, shops, alive, location, who knows what"]
+        R2["Adjudication: check each change the model proposes"]
+        R3["Time: turns, daily settlement, monthly regional events"]
     end
-    M["模型：管软状态<br/>情绪、打算、看法、举动和话"]
-    P -- "动作" --> R
-    R -- "场景、对话、传闻" --> P
-    R -- "每个人自己的视角" --> M
-    M -- "想法、举动、提出的变动" --> R
+    M["Model: soft state<br/>mood, intent, regard, deeds and words"]
+    P -- "actions" --> R
+    R -- "scenes, dialogue, rumors" --> P
+    R -- "each person's own view" --> M
+    M -- "thoughts, deeds, proposed changes" --> R
 ```
 
-玩家的动作先到规则，规则把每个人自己的视角交给模型，模型写回想法和举动，规则核对后才改动账目。玩家和模型之间没有直接的通路。
+The player's action goes to the rules first. The rules hand the model each person's own view, the model writes back thoughts and deeds, and the rules check them before any book changes. There is no direct path between the player and the model.
 
-## 一个回合里发生什么
+## What happens in one turn
 
-一回合是 3 个游戏小时，从早上 6 点到晚上 9 点每天 6 次。夜里人在睡觉，只走规则。
+One turn is 3 game hours, six times a day from 06:00 to 21:00. At night people sleep and only the rules run.
 
-1. **玩家行动。** 走动、交谈、买卖都消耗游戏时间。玩家打的自由文字由模型理解成一个动作，再由规则执行。
-2. **回合结束。** 时间走满 3 小时，或者玩家主动结束回合，后台开始更新。
-3. **规则给每个人准备他自己的视角。** 包括他是谁、想要什么、怕什么、手头的钱、心情、此刻在哪、身边有谁、他知道的最近几件事、之前的打算和最近做过的事。他不知道的事不给。
-4. **模型代入这个人。** 它写出心里的想法、别人看到的举动、说出口的话、针对谁、之后的情绪和打算、对身边人看法的变化。举动如果要动账目，就标出四种之一：给钱、要钱、告诉一条消息、去另一个地方。
-5. **被找上的人再代入一次。** 模型以对方的身份决定答不答应、回什么话、观感怎么变。
-6. **规则裁决。** 标出的账目变动逐条核对，成立的落账，不成立的丢弃。情绪、打算和看法照模型写的落地。
-7. **要紧的事写成事实。** 钱转了手、要钱被拒、观感大变，这三类会记成事实，在场的人知道。
-8. **玩家只看到眼前的。** 同一地点的举动直接显示，别处的事要等传闻或者在对话里听说。
+1. **The player acts.** Walking, talking and trading all cost game time. Free text typed by the player is read by the model as one action, which the rules then carry out.
+2. **The turn ends.** Either 3 hours have passed or the player ends the turn, and the background update starts.
+3. **The rules prepare each person's own view.** Who they are, what they want, what they fear, their coins, their mood, where they are, who is with them, the latest things they know, their earlier intention and what they did recently. Things they do not know are left out.
+4. **The model plays this person.** It writes a private thought, a deed others can see, the words spoken, who it is aimed at, the mood and intention afterwards, and any change in regard for the people nearby. If the deed should change the books, it is marked as one of four kinds: give coins, ask for coins, tell a piece of news, or go to another place.
+5. **A person who was approached is played once more.** As that person, the model decides whether to accept, what to answer, and how their regard changes.
+6. **The rules adjudicate.** Each marked change is checked. Valid ones are booked, invalid ones are dropped. Mood, intention and regard are stored as the model wrote them.
+7. **Notable events become facts.** Coins changing hands, a refused request, and a large change in regard are recorded as facts known to the people present.
+8. **The player sees only what is in front of them.** Deeds at the same place are shown directly. Anything elsewhere reaches the player later as a rumor or in conversation.
 
-午夜另有一次每日结算，由规则计算店铺盈亏、关门、找活、生病、去留。
+At midnight there is also a daily settlement, computed by the rules: shop profit and loss, closures, finding work, illness, people leaving.
 
-## 谁管什么
+## Who decides what
 
-模型决定每个人想做什么，规则决定账目上做成了没有。
+The model decides what each person wants to do. The rules decide whether it happened on the books.
 
-| 内容 | 谁决定 | 约束 |
+| What | Decided by | Limit |
 | --- | --- | --- |
-| 情绪、打算 | 模型 | 照写的落地 |
-| 对别人的看法 | 模型 | 每次最多变 2 档，范围在正负 5 之间 |
-| 举动和说的话 | 模型 | 自由描写，只限字数 |
-| 对方答不答应 | 模型代入对方 | 无 |
-| 钱的转手 | 规则 | 每次不超过 10 枚，不超过持有数，回合前后总额相等 |
-| 谁知道哪件事 | 规则 | 只能告诉别人自己知道的事 |
-| 人在哪 | 规则 | 默认按日程，模型可以提出去某处，地点必须存在且开着 |
-| 店铺盈亏和开关、职业、生病、死亡、去留 | 规则 | 每天结算一次 |
-| 战争、瘟疫、收成 | 规则 | 按月变化 |
-| 理解玩家的输入 | 模型 | 只能从此地可用的动作里选 |
-| 场景描写、对话 | 模型 | 只能用给它的事实 |
+| Mood, intention | Model | Stored as written |
+| Regard for others | Model | At most 2 steps per turn, within -5 to +5 |
+| Deeds and spoken words | Model | Free text, length limit only |
+| Whether the other person accepts | Model, playing that person | None |
+| Coins changing hands | Rules | At most 10 per deed, never more than the giver holds, total equal before and after each turn |
+| Who knows which fact | Rules | A person can only pass on what they know |
+| Where a person is | Rules | Daily schedule by default; the model may propose a destination, which must exist and be open |
+| Shop profit and opening, jobs, illness, death, leaving | Rules | Settled once a day |
+| War, plague, harvest | Rules | Change by month |
+| Reading the player's input | Model | Must choose among the actions available here |
+| Scene text, dialogue | Model | May only use the facts it was given |
 
-模型的每次输出都受结构约束并经过校验。没通过的带着原因重写一次，再不通过就退回模板，或者让这个人照常过日子。
+Every model output is constrained by a JSON schema and then validated. A rejected output is rewritten once with the reason attached. If it fails again, a template is used, or the person simply goes about their day.
 
-## 世界按感知分档
+## Perception tiers
 
-一个地方多久更新一次，只看玩家最近有没有到过它。世界是一张无限的图，每个坐标由种子确定地生成一个聚落，人数在 4 到 16 之间。
+How often a place updates depends only on how recently the player was there. The world is an unbounded grid. Each coordinate deterministically generates one settlement from the seed, with 4 to 16 residents.
 
-| 对象 | 多久更新一次 | 模型做什么 |
+| What | How often | What the model does |
 | --- | --- | --- |
-| 玩家面前的人和地点 | 每次行动 | 写场景和对话 |
-| 玩家所在聚落的每个人 | 每 3 小时一回合 | 代入每个人一次，被找上的人再一次 |
-| 玩家所在聚落的账目 | 每天午夜结算 | 给当天发生的事写叙述 |
-| 最近 7 天去过的聚落 | 每天结算 | 不参与，事件用模板写成事实 |
-| 超过 7 天没去的聚落 | 不更新，回来时一次补算整段缺席 | 回来时最多叙述 3 件事 |
-| 没去过的聚落 | 不存在 | 第一次被感知时生成 |
-| 区域的战争、瘟疫、收成 | 按月 | 不参与 |
+| People and places in front of the player | Every action | Writes scenes and dialogue |
+| Every person in the player's settlement | One turn every 3 hours | Plays each person once, and each approached person once more |
+| The books of the player's settlement | Settled at midnight | Narrates the day's events |
+| Settlements visited in the last 7 days | Settled daily | Nothing; events become facts through templates |
+| Settlements not visited for more than 7 days | No updates; the whole absence is computed in one step on return | Narrates at most 3 events on return |
+| Settlements never visited | Do not exist | Generated when first perceived |
+| Regional war, plague, harvest | Monthly | Nothing |
 
-玩家睡觉或休息时，每天只在早上 6 点做一次回合更新。回合更新目前只覆盖玩家所在的聚落，最近去过的聚落还没有接上。
+While the player sleeps or rests, only the 06:00 turn update runs each day. Turn updates currently cover only the player's settlement. Recently visited settlements are not connected to them yet.
 
-## 消息怎样传到玩家
+## How news reaches the player
 
-世界里发生的事不会直接通知玩家，只能靠看见和听说。
+Nothing that happens in the world is announced to the player. The player learns by seeing and by hearing.
 
-- **事实带着知情者。** 每件事记成一条事实，并记下谁知道它。模型代入某个人时，只拿得到这个人知道的事，所以他说不出自己不知道的事。
-- **传闻在人之间扩散。** 知情的人会告诉同住或同一处干活的人，回合更新里一个人也可以主动把消息告诉另一个人。
-- **传到玩家有限速。** 玩家每天最多偶然听到 2 条传闻。
-- **消息跟着玩家上路。** 离开一个聚落时，那里最响的 2 件事会随玩家带到下一个聚落，并注明是从哪里听来的。
-- **重访时看见变化。** 回到一处地点，规则会列出和上次相比变了什么，比如店关了、人不在了。
+- **Facts carry their knowers.** Every event is stored as a fact together with the list of people who know it. When the model plays a person, it only receives what that person knows, so the person cannot mention what they have not learned.
+- **Rumors spread between people.** Someone who knows a fact tells the people they live or work with. During a turn update a person can also choose to tell someone.
+- **The player hears at a limited rate.** The player overhears at most 2 rumors a day.
+- **News travels with the player.** On leaving a settlement, its 2 loudest events travel with the player to the next one and are told with their source.
+- **Changes are visible on return.** When the player comes back to a place, the rules list what changed since the last visit, such as a closed shop or a missing person.
 
-## 内容从哪里来
+## Where content comes from
 
-规则只给骨架，文字内容由模型写一次，写成之后就是状态，之后的对话和描写只能引用它。
+The rules provide the skeleton. The model writes the text once. After that the text is state, and later dialogue and descriptions may only refer to it.
 
-| 内容 | 规则定什么 | 模型写什么 | 什么时候写 |
+| Content | Fixed by the rules | Written by the model | When |
 | --- | --- | --- | --- |
-| 聚落的来历 | 地形、规模、有哪些地点和人 | 起源、旧事、地标、习俗、俗语 | 第一次到访 |
-| 人物的身世 | 职业、亲属、宿怨、秘密属于哪一类 | 来历、想要什么、怕什么、秘密的内容、对别人的看法 | 第一次交谈，或回合更新时每回合补 2 个 |
-| 地点的外观 | 材质、年代、状况、固定陈设 | 一段描写 | 第一次到访 |
-| 能做的动作 | 13 种效果原语和各自的上限 | 按世界观写出具体动作 | 开局，以及玩家想做表外的事时 |
-| 开局设定 | 校验 | 把玩家的一句话变成主题：名字、势力、时代、有无魔法 | 新游戏 |
+| A settlement's past | Terrain, size, its places and people | Origin, old events, landmarks, customs, sayings | First visit |
+| A person's biography | Job, kin, feuds, the kind of secret | Background, want, fear, the content of the secret, opinions of others | First conversation, or 2 people per turn during turn updates |
+| A place's look | Materials, age, condition, fixed furnishings | One paragraph | First visit |
+| Available actions | 13 effect primitives with caps | Concrete actions that fit the setting | At the start, and when the player tries something not yet defined |
+| Opening setting | Validation | Turns one sentence from the player into a theme: names, factions, era, magic or not | New game |
 
-秘密的种类由数值决定，比如旧怨、债务、打算离乡，取决于这个人的关系、存款和性情。关系够好他才会吐露，吐露之后会引出由规则结算后果的事。世界里还有任务和一条寻人的主线。
+The kind of secret a person has, such as an old grudge, a debt, or a plan to leave, follows from their numbers: relationships, savings and temperament. They confide it only when the relationship is good enough, and a confided secret opens a follow-up whose outcome the rules settle. The world also has tasks and one main quest to find a missing relative.
 
-## 两个界面
+## Two clients
 
-文字版和 2D 版共用同一个后端，页面本身不含任何规则，只负责把状态画出来、把玩家的动作送回去。
+The text client and the 2D client share one backend. The pages contain no rules. They draw the state and send the player's actions back.
 
-- **文字版：** 输入一句话或一条命令，读到场景、对话和传闻。
-- **2D 版：** 俯视的聚落地图，玩家可以走动，走到人或门前按键交谈和进入。地图由聚落的规格确定地生成，同一个聚落每次画出来都一样。按钮发出的是固定命令，不经过模型；在对话框里打的自由文字才交给模型理解。
-- **幕后页：** 2D 版里的一个标签页，真实游戏里玩家看不到。它列出每一步哪些模型任务运行了、各调用几次、重写几次、退回模板几次，以及这一回合每个人的想法、举动和规则有没有让它生效。
+- **Text client.** Type a sentence or a command, read scenes, dialogue and rumors.
+- **2D client.** A top-down map of the settlement. The player walks around, and presses a key next to a person or a door to talk or enter. The map is generated deterministically from the settlement's data, so the same settlement always looks the same. Buttons send fixed commands that bypass the model; only free text typed in the dialogue box goes to the model.
+- **Behind-the-scenes tab.** A tab in the 2D client that a real game would hide. It lists which model tasks ran at each step, how many calls, rewrites and template fallbacks there were, and for the last turn each person's thought, deed, and whether the rules let it take effect.
 
-模型是 Qwen3-8B，跑在一张 A100 上，游戏服务跑在本机。没有模型时可以用假模型启动，流程完整，但所有台词都是占位句。世界和输入目前是英文。
+The model is Qwen3-8B on one A100, and the game server runs on a laptop. Without a model the game starts with a mock model: the whole flow works, but every line of dialogue is a placeholder. The world and the player's input are in English. The interface labels of the 2D page are in Chinese.
 
-## 现状
+## Status
 
-原型能玩，但最新的回合更新还没有用真模型跑过，所以模型代入角色的实际效果目前是未知的。
+The prototype is playable, but the newest part, turn updates, has not been run with a real model yet. How well the model plays the characters is unknown.
 
-| 部分 | 状态 |
+| Part | Status |
 | --- | --- |
-| 规则层、按感知分档、区域大势、任务和主线 | 完成，文字版用真模型跑过 |
-| 来历、身世、秘密、地点外观、动作生成 | 完成，文字版用真模型跑过 |
-| 2D 版 | 完成，只在假模型下用脚本检查过，没有在真实浏览器里手动玩过 |
-| 回合更新，玩家所在的聚落 | 2026-11-29 完成，只在假模型下测试，25 项离线测试通过 |
-| 回合更新，其他聚落 | 没做 |
-| 按重要性安排谁更新得更勤 | 没做，只有设计 |
-| 世界自己长出新的地点和人物 | 没做，只有设计 |
-| 战斗和装备、中文世界 | 没做 |
+| Rules layer, perception tiers, regional events, tasks and main quest | Done, run with a real model in the text client |
+| Settlement past, biographies, secrets, place looks, action generation | Done, run with a real model in the text client |
+| 2D client | Done, checked only by script under the mock model, never played by hand in a real browser |
+| Turn updates, the player's settlement | Done 2026-11-29, tested only under the mock model, 25 offline tests pass |
+| Turn updates, other settlements | Not built |
+| Updating more important people more often | Not built, design only |
+| The world growing new places and people by itself | Not built, design only |
+| Combat and equipment, a Chinese-language world | Not built |
 
-已知的两个问题：
+Two known issues:
 
-- **举动可能与账面不符。** 举动那句话是模型自由写的，会原样记成事实。模型可能写“把店交给了他”，而规则并没有转移店铺。
-- **离开镇子的人会变多。** 回合更新会给每个人补上身世，身世里带“打算离开”的人会在 14 天后离开，以前只有玩家聊过的人才会触发。
+- **A deed can disagree with the books.** The deed sentence is free text from the model and is stored as a fact unchanged. The model may write "handed the shop over to him" although the rules transferred no shop.
+- **More people leave town.** Turn updates give every person a biography. A person whose biography holds a plan to leave departs after 14 days, which used to happen only for people the player had talked to.
 
-## 与已有工作的关系
+## Related work
 
-每个人由模型代入行动，这是生成式智能体（Generative Agents）的做法，本项目不把它当作新东西。区别有两点：账目由规则裁决，模型只能提出变动；更新的范围按玩家的感知收缩，没人看的地方不调用模型。
+Having a model play each person is the approach of Generative Agents, and this project does not claim it as new. Two things differ: the books are adjudicated by rules and the model can only propose changes, and the scope of updates shrinks with the player's perception, so the model is not called for places nobody is looking at.
 
-把世界状态放在代码里、让模型在上面写叙述，这一分工见于 Web World Models（arXiv 2512.23676）。用结构校验约束模型提出的状态修改，见于 Orchestrated Reality（arXiv 2606.16014）。这两篇只核对过摘要。
+Keeping world state in code and letting the model write narration on top of it appears in Web World Models (arXiv 2512.23676). Constraining the state changes a model proposes with structural validation appears in Orchestrated Reality (arXiv 2606.16014). For both papers only the abstract was checked.
 
-## 还没解决的问题
+## Open questions
 
-- **小模型代入十几个人，选择会不会千人一面？** 也可能大多数回合都只是“照常过日子”。这要用真模型跑起来才知道。
-- **每回合要等多久？** 一个 16 人的镇子每回合至少 16 次调用。同一回合的调用可以并发，但并发的速度没有测过。
-- **举动和账面怎样保持一致？** 现在只核对模型标出来的四种变动，自由描写里夹带的变动拦不住。
-- **其他聚落谁该更新得更勤？** 设想是按重要性来定：和玩家关系深的人、有未了结的事的地方，优先由模型代入。
-- **怎样让世界有牵动人的事？** 设想是让若干条冲突在后台各自推进，玩家只能通过看见和听说得知进展。
+- **Will a small model playing a dozen people make them all alike?** Most turns may also turn out to be "an ordinary day". Only a run with a real model can tell.
+- **How long does a turn take?** A town of 16 needs at least 16 calls per turn. Calls within a turn can run concurrently, but the speed has not been measured.
+- **How to keep deeds and books consistent?** Only the four marked kinds of change are checked. A change slipped into the free text is not caught.
+- **Which other settlements should update more often?** The idea is to rank by importance: people close to the player and places with unfinished business are played by the model first.
+- **How to give the world events that matter to the player?** The idea is to let several conflicts advance in the background, with the player learning of them only by seeing and hearing.
 
-## 运行
+## Running
 
-只需要 Python 3 标准库。不接模型也能跑通全流程，台词是占位句：
+Only the Python 3 standard library is needed. Without a model the whole flow still runs, with placeholder dialogue:
 
 ```bash
-python3 server.py --mock --port 8600   # 文字版 http://localhost:8600 ，2D 版 http://localhost:8600/2d
-python3 game.py --mock                 # 命令行版
-python3 tests.py                       # 25 项离线测试
+python3 server.py --mock --port 8600   # text client at http://localhost:8600 , 2D client at http://localhost:8600/2d
+python3 game.py --mock                 # command-line client
+python3 tests.py                       # 25 offline tests
 ```
 
-接真模型时，先用 vLLM 起一个 OpenAI 接口的 Qwen3-8B 服务，再把 `--mock` 换成 `--url http://localhost:8021`。命令、文件说明和各个部分的细节见 [docs/USAGE.md](docs/USAGE.md)，回合更新的规格见 [docs/turn_update_spec.md](docs/turn_update_spec.md)，2D 版的规格见 [docs/town2d_client_spec.md](docs/town2d_client_spec.md)。
+For a real model, serve Qwen3-8B behind an OpenAI-compatible endpoint with vLLM, then replace `--mock` with `--url http://localhost:8021`. Commands, the file list and details of each part are in [docs/USAGE.md](docs/USAGE.md). The turn-update spec is [docs/turn_update_spec.md](docs/turn_update_spec.md) and the 2D client spec is [docs/town2d_client_spec.md](docs/town2d_client_spec.md).
 
-## 仓库结构
+## Repository layout
 
-| 路径 | 内容 |
+| Path | Content |
 | --- | --- |
-| `world.py`、`atlas.py`、`macro.py`、`gen.py`、`quests.py`、`affordances.py` | 规则层：单个聚落、按感知分档、区域大势、聚落生成、任务、动作空间 |
-| `turns.py` | 回合更新：每个人的视角、模型代入、规则裁决 |
-| `llm.py`、`lore.py`、`env.py`、`setup.py` | 模型任务：结构约束、提示词、假模型，以及来历、身世、地点外观、开局设定 |
-| `game.py`、`server.py`、`layout.py`、`static/` | 游戏循环、网页服务、2D 地图排布、两个页面 |
-| `tests.py` | 离线测试 |
-| `playtest.py`、`audit.py`、`claims.py`、`probe.py` 等 | 早期的自动试玩和检查脚本 |
-| `docs/` | 运行说明和规格 |
-| `legacy_v1/` | 2025 年 11 月的第一版引擎，已不再使用，留作记录 |
+| `world.py`, `atlas.py`, `macro.py`, `gen.py`, `quests.py`, `affordances.py` | Rules layer: one settlement, perception tiers, regional events, settlement generation, tasks, action space |
+| `turns.py` | Turn updates: each person's view, the model playing them, adjudication |
+| `llm.py`, `lore.py`, `env.py`, `setup.py` | Model tasks: schemas, prompts and the mock model, plus settlement past, biographies, place looks and the opening setting |
+| `game.py`, `server.py`, `layout.py`, `static/` | Game loop, web server, 2D map layout, the two pages |
+| `tests.py` | Offline tests |
+| `playtest.py`, `audit.py`, `claims.py`, `probe.py` and others | Earlier scripts for automated playtests and checks |
+| `docs/` | Run guide and specs |
+| `legacy_v1/` | The first engine from November 2025, no longer used, kept for the record |
