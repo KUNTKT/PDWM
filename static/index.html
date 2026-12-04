@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDWM World</title>
+<style>
+  :root { --bg:#f4efe6; --panel:#fffaf2; --ink:#2b2a27; --muted:#7a7366; --line:#d8cfbf; --accent:#8a4b2a; --you:#c0392b; --open:#5b7f4a; --closed:#9a9a9a; --rumor:#6b4e9c; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#1d1b18; --panel:#26231f; --ink:#e8e2d6; --muted:#9a927f; --line:#3a352d; --accent:#d8905f; --open:#8fbf74; --closed:#666; --rumor:#b79be0; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 Georgia, "Times New Roman", serif; }
+  header { padding:10px 16px; border-bottom:1px solid var(--line); display:flex; gap:18px; align-items:baseline; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; letter-spacing:.5px; }
+  header .st { color:var(--muted); font-size:14px; }
+  main { display:grid; grid-template-columns: 380px 1fr; gap:0; height: calc(100vh - 46px); }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; height:auto; } }
+  aside { border-right:1px solid var(--line); padding:12px 16px; overflow:auto; }
+  svg { width:100%; height:auto; display:block; }
+  .node { cursor:pointer; }
+  .node rect { fill:var(--panel); stroke:var(--line); stroke-width:1.5; rx:6; }
+  .node.open rect { stroke:var(--open); }
+  .node.closed rect { stroke:var(--closed); stroke-dasharray:4 3; }
+  .node.here rect { stroke:var(--you); stroke-width:3; }
+  .node.unvisited rect { opacity:.55; }
+  .node text { font-size:11px; fill:var(--ink); pointer-events:none; }
+  .node .cnt { font-size:10px; fill:var(--muted); }
+  .node:hover rect { stroke:var(--accent); }
+  .legend { color:var(--muted); font-size:12px; margin-top:6px; }
+  .side h3 { font-size:13px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin:14px 0 4px; }
+  .side ul { margin:0; padding-left:16px; font-size:14px; }
+  section { display:flex; flex-direction:column; min-height:0; }
+  #log { flex:1; overflow:auto; padding:14px 20px; }
+  .e { margin:0 0 10px; white-space:pre-wrap; }
+  .e.input { color:var(--accent); }
+  .e.input::before { content:"> "; }
+  .e.scene { }
+  .e.npc { padding-left:14px; border-left:3px solid var(--line); }
+  .e.rumor { color:var(--rumor); font-style:italic; }
+  .e.sys { color:var(--muted); }
+  .e.journal { font-family: ui-monospace, Menlo, monospace; font-size:13px; color:var(--muted); }
+  form { display:flex; gap:8px; padding:10px 20px 14px; border-top:1px solid var(--line); background:var(--panel); }
+  input[type=text] { flex:1; font:inherit; padding:9px 12px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); }
+  button { font:inherit; padding:9px 14px; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:6px; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .quick { display:flex; gap:6px; flex-wrap:wrap; padding:0 20px 10px; background:var(--panel); }
+  .quick button { background:transparent; color:var(--accent); padding:4px 9px; font-size:13px; }
+  .busy { color:var(--muted); font-style:italic; }
+</style>
+</head>
+<body>
+<header>
+  <h1>PDWM</h1>
+  <span class="st" id="time">—</span>
+  <span class="st" id="money"></span>
+  <span class="st" id="ops"></span>
+  <span class="st" style="margin-left:auto"><a href="#" id="reset" style="color:var(--muted)">new game</a></span>
+</header>
+<main>
+  <aside>
+    <svg viewBox="0 0 360 300" id="map" aria-label="town map"></svg>
+    <div class="legend">Click a place to walk there (one hour). Solid border: open. Dashed: closed. Red: you are here.</div>
+    <div class="side">
+      <h3>Roads out</h3><ul id="roads"></ul>
+      <h3>Region</h3><div id="region" class="legend"></div>
+      <h3>Places you have seen</h3><ul id="atlas"></ul>
+      <h3>Why you are here</h3><div id="main" class="legend"></div>
+      <h3>Tasks</h3><ul id="quests"><li class="busy">none — ask someone for work</li></ul>
+      <h3>People who remember you</h3><ul id="rel"><li class="busy">nobody yet</li></ul>
+      <h3>Inventory</h3><ul id="inv"></ul>
+    </div>
+  </aside>
+  <section>
+    <div id="log"></div>
+    <div class="quick">
+      <button data-t="look around">look</button>
+      <button data-t="/journal">journal</button>
+      <button data-t="/wait">wait 1h</button>
+      <button data-t="/work">work</button>
+      <button data-t="/sleep">sleep</button>
+      <button data-t="/rest 3">rest 3 days</button>
+      <button data-t="/map">map</button>
+    </div>
+    <form id="f"><input type="text" id="in" autocomplete="off" placeholder="Say or do something… e.g. ask Mara about Sela, buy bread, go to the tavern"><button id="go">Go</button></form>
+  </section>
+</main>
+<script>
+// local map: positions are laid out per settlement (3 columns), the square in the middle
+function layout(ids){
+  const order = [...ids].sort((a,b) => (a==='market'?-1:b==='market'?1:0));
+  const pos = {}; const cols = 3; let i = 0;
+  const others = order.filter(x => x !== 'market');
+  const rows = Math.ceil((others.length + 1) / cols);
+  const slots = []; for (let r=0;r<rows;r++) for (let c=0;c<cols;c++) slots.push([60+c*120, 30+r*75]);
+  const mid = slots[Math.floor(slots.length/2)]; pos['market'] = mid;
+  for (const s of slots){ if (s===mid) continue; if (i<others.length) pos[others[i++]] = s; }
+  return pos;
+}
+const LABEL = { north_houses:"north lane", south_houses:"south lane", east_houses:"east lane", town_hall:"town hall", lumber_camp:"lumber camp", charcoal_pits:"charcoal pits" };
+const log = document.getElementById('log'), map = document.getElementById('map'), inp = document.getElementById('in'), go = document.getElementById('go');
+let busy = false;
+
+function esc(s){ return s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function append(entries){
+  for (const t of entries){
+    const d = document.createElement('div'); d.className = 'e ' + t.kind; d.innerHTML = esc(t.text); log.appendChild(d);
+  }
+  log.scrollTop = log.scrollHeight;
+}
+function drawMap(s){
+  let h = '';
+  const POS = layout(Object.keys(s.locations));
+  const rows = Math.max(...Object.values(POS).map(p => p[1])) + 40;
+  map.setAttribute('viewBox', `0 0 360 ${rows}`);
+  for (const [id,[x,y]] of Object.entries(POS)){
+    const L = s.locations[id]; const cls = ['node', L.open, id===s.location?'here':'', L.visited||id===s.location?'':'unvisited'].join(' ');
+    const n = L.present.length;
+    h += `<g class="${cls}" data-id="${id}"><rect x="${x-50}" y="${y-22}" width="100" height="44"/>
+          <text x="${x}" y="${y-3}" text-anchor="middle">${LABEL[id]||id}</text>
+          <text class="cnt" x="${x}" y="${y+12}" text-anchor="middle">${id===s.location? (n? n+' here':'empty') : (L.visited? (n? n+' seen':'') : '?')}</text></g>`;
+  }
+  map.innerHTML = h;
+  map.querySelectorAll('.node').forEach(g => g.onclick = () => { if (g.dataset.id !== s.location) act('/move ' + g.dataset.id); });
+  // roads out of the settlement
+  const R = document.getElementById('roads');
+  R.innerHTML = s.roads.map(r => `<li><a href="#" data-d="${r.dir}">${r.dir}</a>: ${r.days} day${r.days>1?'s':''} to ${r.known ? esc(r.name) : 'unknown ' + r.through + ' country'}</li>`).join('');
+  R.querySelectorAll('a').forEach(a => a.onclick = e => { e.preventDefault(); if (confirm(`Travel ${a.dataset.d}? Days will pass on the road.`)) act('/travel ' + a.dataset.d); });
+  document.getElementById('atlas').innerHTML = s.atlas.map(e => `<li>${esc(e.name)} <span class="busy">(${e.tier})</span></li>`).join('');
+  document.getElementById('region').textContent = s.settlement.macro;
+}
+function render(s, since){
+  document.getElementById('time').textContent = `${s.world_name} — Day ${s.day}, ${String(s.hour).padStart(2,'0')}:00 — ${s.settlement.name} (${s.settlement.size}), ${LABEL[s.location]||s.location}`;
+  document.getElementById('money').textContent = `${s.player.money} coins`;
+  const ops = Object.entries(s.ops||{}).map(([k,v]) => `${k} ${v.calls}${v.fallbacks? ' ('+v.fallbacks+' fb)':''}`).join(' · ');
+  document.getElementById('ops').textContent = ops ? 'LLM calls: ' + ops : '';
+  drawMap(s);
+  const M = s.main; document.getElementById('main').innerHTML = M ? (esc(M.text) + (M.status === 'done' ? ' — <b>done</b>' : '') + (M.clues.length ? '<ul>' + M.clues.map(c => '<li>' + esc(c) + '</li>').join('') + '</ul>' : '')) : '';
+  const qs = s.quests || []; document.getElementById('quests').innerHTML = qs.length ? qs.map(q => `<li>${esc(q.text)} <span class="busy">(${q.reward}c, by day ${q.deadline})</span></li>`).join('') : '<li class="busy">none — ask someone for work</li>';
+  const rel = Object.entries(s.rel); document.getElementById('rel').innerHTML = rel.length ? rel.map(([n,l]) => `<li>${esc(n)} ${esc(l)}</li>`).join('') : '<li class="busy">nobody yet</li>';
+  const inv = Object.entries(s.player.inventory).filter(([k,v]) => v>0); document.getElementById('inv').innerHTML = inv.length ? inv.map(([k,v]) => `<li>${k} × ${v}</li>`).join('') : '<li class="busy">nothing</li>';
+  if (since !== undefined) append(s.transcript);
+}
+async function act(text){
+  if (busy || !text) return;
+  busy = true; go.disabled = true; inp.disabled = true;
+  append([{kind:'input', text}]);
+  const w = document.createElement('div'); w.className = 'e busy'; w.textContent = '…'; log.appendChild(w); log.scrollTop = log.scrollHeight;
+  try {
+    const r = await fetch('/api/act', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text})});
+    const s = await r.json(); w.remove();
+    render(s, 0); // transcript only has the new entries
+    // the server already echoed the input; drop the duplicate we drew optimistically
+    const inputs = [...log.querySelectorAll('.e.input')]; if (inputs.length >= 2 && inputs.at(-1).textContent === inputs.at(-2).textContent) inputs.at(-1).remove();
+  } catch (e) { w.textContent = 'error: ' + e; }
+  busy = false; go.disabled = false; inp.disabled = false; inp.focus();
+}
+document.getElementById('f').onsubmit = e => { e.preventDefault(); const t = inp.value.trim(); inp.value = ''; act(t); };
+document.querySelectorAll('.quick button').forEach(b => b.onclick = () => act(b.dataset.t));
+document.getElementById('reset').onclick = async e => {
+  e.preventDefault();
+  const premise = prompt('Describe the world you want (leave empty for the default river town). Names, factions, the starting settlement and the era come from this; the rules do not change.', '');
+  if (premise === null) return;
+  const seed = parseInt(prompt('Seed (integer)', String(Math.floor(Math.random()*1000)))) || 0;
+  log.innerHTML = ''; append([{kind:'sys', text: premise ? 'Setting up the world from your premise…' : 'Starting the default world…'}]);
+  const r = await fetch('/api/reset', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({seed, premise})});
+  render(await r.json(), 0);
+};
+(async () => { const r = await fetch('/api/state'); render(await r.json(), 0); inp.focus(); })();
+</script>
+</body>
+</html>

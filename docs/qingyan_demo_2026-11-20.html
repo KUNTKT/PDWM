@@ -1,0 +1,561 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>青岩城试玩示意</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+XiaoWei&family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* layout: a framed play screen on the left with the dialogue or combat box laid over it; an inspector column on the right; one column on phones */
+:root{
+  --paper:#eceae1; --paper-2:#e1ded2; --panel:#f8f6ef; --ink:#25282b; --muted:#66675f; --line:#c9c5b4;
+  --azur:#2c5f8d;    /* 石青: player, understanding */
+  --malach:#2b7d6b;  /* 石绿: rules */
+  --ochre:#96582f;   /* 赭石: model */
+  --cinna:#b53a2a;   /* 朱砂: damage */
+  --lift:0 1px 0 rgba(37,40,43,.08);
+  --display:"ZCOOL XiaoWei","Noto Serif SC","Songti SC","STSong",serif;
+  --body:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"JetBrains Mono","Noto Sans SC",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#14181b; --paper-2:#1b2125; --panel:#1f262b; --ink:#e8e5db; --muted:#a2a69d; --line:#39434a;
+  --azur:#82b6e2; --malach:#6fc9b2; --ochre:#dba673; --cinna:#ee7d69; --lift:0 1px 0 rgba(0,0,0,.45); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#14181b; --paper-2:#1b2125; --panel:#1f262b; --ink:#e8e5db; --muted:#a2a69d; --line:#39434a;
+  --azur:#82b6e2; --malach:#6fc9b2; --ochre:#dba673; --cinna:#ee7d69; --lift:0 1px 0 rgba(0,0,0,.45); color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+main{max-width:1180px;margin:0 auto;display:grid;gap:16px}
+
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+.title{min-width:0}
+h1{font-family:var(--display);font-weight:400;font-size:2.1rem;line-height:1.1;margin:0;letter-spacing:.12em}
+.title p{margin:6px 0 0;color:var(--muted);font-size:.9rem;max-width:58ch}
+.hud{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+.hud div{display:flex;gap:8px;align-items:baseline;padding:4px 10px;border:1px solid var(--line);border-radius:3px;background:var(--panel)}
+.hud dt{color:var(--muted);font-size:.75rem}
+.hud dd{margin:0;font-weight:500;font-variant-numeric:tabular-nums}
+
+.stage{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+.play{min-width:0;display:grid;gap:8px}
+.screen{position:relative;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--paper-2)}
+canvas{display:block;width:100%;max-width:100%;height:auto;aspect-ratio:704/448}
+.toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 20px);padding:6px 12px;
+  background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:3px;font-size:.88rem;box-shadow:var(--lift);z-index:2}
+.slot{position:absolute;left:10px;right:10px;bottom:10px;max-height:64%;overflow:auto;background:var(--panel);
+  border:1px solid var(--ink);border-radius:3px;padding:12px 14px;box-shadow:var(--lift)}
+.slot.top{bottom:auto;top:10px}
+@media (max-width:640px){.slot,.slot.top{position:static;max-height:none;border-width:1px 0 0;border-radius:0}}
+
+.who{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-bottom:6px}
+.who .name{font-family:var(--display);font-size:1.3rem;letter-spacing:.06em}
+.who .role{color:var(--muted);font-size:.8rem}
+.who .rel{margin-left:auto;font-size:.78rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.you{margin:0 0 4px;color:var(--azur);font-size:.9rem}
+.line{margin:0 0 10px;min-height:2.6em}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:3px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--azur)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--azur);outline-offset:1px}
+button[disabled]{opacity:.5;cursor:not-allowed}
+.say{display:flex;gap:6px;margin-top:8px}
+.say input{flex:1;min-width:0;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:3px;padding:6px 8px}
+.note{display:block;margin-top:8px;color:var(--muted);font-size:.75rem}
+
+.bars{display:grid;gap:8px;margin-bottom:8px}
+.bar{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:.88rem}
+.bar .track{display:block;height:10px;background:var(--paper-2);border:1px solid var(--line);border-radius:2px;overflow:hidden}
+.bar .fill{display:block;height:100%;background:var(--malach)}
+.bar.foe .fill{background:var(--cinna)}
+.bar .num{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.clog{list-style:none;margin:0 0 10px;padding:0;font-size:.88rem;display:grid;gap:2px;min-height:4.2em;align-content:start}
+
+.under{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.hint{margin:0;color:var(--muted);font-size:.84rem;max-width:62ch;min-width:0;flex:1 1 16em}
+.pad{display:none;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,46px);gap:4px;touch-action:none;user-select:none}
+.pad button{padding:0;font-size:1.05rem}
+@media (hover:none),(max-width:640px){.pad{display:grid}}
+
+.side{min-width:0;border:1px solid var(--line);border-radius:4px;background:var(--panel)}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;padding:10px 8px;
+  font-family:var(--display);font-size:1.1rem;letter-spacing:.14em;color:var(--muted)}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--azur)}
+.pane{padding:12px 14px;max-height:600px;overflow:auto}
+.pane h3{font-family:var(--display);font-weight:400;font-size:1.05rem;letter-spacing:.06em;margin:0 0 4px}
+.pane h3.sub{margin-top:16px}
+.lead{margin:0 0 10px;color:var(--muted);font-size:.82rem}
+#log{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+#log>li{border-top:1px solid var(--line);padding-top:8px}
+#log>li:first-child{border-top:0;padding-top:0}
+.evh{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font-family:var(--mono);font-size:.72rem;color:var(--muted);margin-bottom:4px}
+.evh b{font-family:var(--body);font-size:.88rem;font-weight:500;color:var(--ink)}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:.84rem}
+.steps li{display:grid;grid-template-columns:3em minmax(0,1fr);gap:8px;align-items:baseline}
+.tag{font-size:.7rem;text-align:center;border:1px solid currentColor;border-radius:2px;line-height:1.5}
+.t-u,.t-o{color:var(--azur)} .t-r{color:var(--malach)} .t-m{color:var(--ochre)} .t-c{color:var(--ink)} .t-w{color:var(--muted)}
+.steps .txt{color:var(--ink);min-width:0;overflow-wrap:anywhere}
+
+.sheet{margin:0 0 14px;display:grid;gap:4px}
+.sheet div{display:grid;grid-template-columns:4em minmax(0,1fr);gap:10px;align-items:baseline;border-bottom:1px dashed var(--line);padding-bottom:4px}
+.sheet dt{color:var(--muted);font-size:.8rem}
+.sheet dd{margin:0;font-variant-numeric:tabular-nums}
+.know{margin:0 0 10px;padding-left:1.2em;font-size:.88rem}
+.tens{display:grid;gap:14px}
+.ten p{margin:0;font-size:.84rem;color:var(--muted)}
+.bias{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;font-size:.8rem;margin:6px 0}
+.bias .track{display:block;position:relative;height:8px;background:var(--paper-2);border:1px solid var(--line);border-radius:2px}
+.bias .knob{display:block;position:absolute;top:-4px;width:10px;height:14px;background:var(--azur);border-radius:2px;transform:translateX(-50%)}
+.unk{font-family:var(--body);font-size:.68rem;letter-spacing:0;color:var(--ochre);border:1px solid currentColor;border-radius:2px;padding:0 4px;margin-left:8px;vertical-align:middle}
+.rels{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5em,1fr));gap:4px 16px;font-size:.86rem}
+.rels li{display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+.foot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;color:var(--muted);font-size:.82rem;margin:0}
+.foot span{max-width:80ch;min-width:0;flex:1 1 20em}
+</style>
+
+<main>
+  <header class="top">
+    <div class="title">
+      <h1>青岩城</h1>
+      <p>2D 试玩示意。走路、交谈、买卖、打妖兽、过夜都能操作。右边的幕后一栏列出每一步里规则算了什么、模型写了什么。</p>
+    </div>
+    <dl class="hud" id="hud"></dl>
+  </header>
+
+  <div class="stage">
+    <section class="play" aria-label="游戏画面">
+      <div class="screen" id="screen">
+        <canvas id="cv" width="704" height="448" tabindex="0" role="img" aria-label="青岩城俯视地图。北门外是山道，城里有云崖宗外院、城主府、陆家坊市、乔家丹铺、万通商会，河南边是客栈。"></canvas>
+        <div class="toast" id="toast" aria-live="polite" hidden></div>
+        <div class="slot" id="slot" hidden></div>
+      </div>
+      <div class="under">
+        <p class="hint">方向键或 WASD 走路，走到人身边按 E 交谈。出北门上山道会遇到妖兽。在客栈住下会过一天，世界自己往前走。</p>
+        <div class="pad" id="pad" aria-label="触屏方向键">
+          <button type="button" id="pad-talk" aria-label="交谈">谈</button>
+          <button type="button" data-d="up" aria-label="向上">↑</button>
+          <span></span>
+          <button type="button" data-d="left" aria-label="向左">←</button>
+          <button type="button" data-d="down" aria-label="向下">↓</button>
+          <button type="button" data-d="right" aria-label="向右">→</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side" aria-label="幕后检视">
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-log" data-tab="log" aria-selected="true">幕后</button>
+        <button type="button" role="tab" id="tab-char" data-tab="char" aria-selected="false">人物</button>
+        <button type="button" role="tab" id="tab-world" data-tab="world" aria-selected="false">局势</button>
+      </div>
+      <div class="pane" id="pane-log" role="tabpanel" aria-labelledby="tab-log">
+        <p class="lead">真实游戏里玩家看不到这一栏。每做一件事，这里列出谁理解了输入、规则算了什么、模型写了什么、最后提交了哪条事件。</p>
+        <ol id="log"></ol>
+      </div>
+      <div class="pane" id="pane-char" role="tabpanel" aria-labelledby="tab-char" hidden></div>
+      <div class="pane" id="pane-world" role="tabpanel" aria-labelledby="tab-world" hidden></div>
+    </aside>
+  </div>
+
+  <p class="foot"><span>示意版：地图、数值和台词都是写好的例子，用来看形态。真实版本里，台词、新出现的地点和冲突的走向由模型生成，数字由规则结算。</span><button type="button" id="reset">重新开始</button></p>
+</main>
+
+<script>
+(function(){
+'use strict';
+const T=32, W=22, H=14;
+const MAP=[
+"TTTTTTTTmmmmmmTTTTTTTT",
+"TTTTTTTTTmmmmTTTTTTTTT",
+"wwwwwwwwwwGGwwwwwwwwww",
+"w.........rr.........w",
+"w.........rr.........w",
+"w.rrrrrrrrrrrrrrrrrr.w",
+"w.r.......rr.......r.w",
+"w.r.......rr.......r.w",
+"w.rrrrrrrrrrrrrrrrrr.w",
+"w..f......rr......f..w",
+"w~~~~~~~~~bb~~~~~~~~~w",
+"w.........rr....T..T.w",
+"w...f.....rr..f....T.w",
+"wwwwwwwwwwwwwwwwwwwwww"];
+const BLD=[
+  {name:'云崖宗外院',x:2,y:3,w:4,h:2,roof:'#3f6f8f',wall:'#e2dccb'},
+  {name:'城主府',x:15,y:3,w:5,h:2,roof:'#7c3d33',wall:'#dfd3bf'},
+  {name:'陆家坊市',x:3,y:6,w:2,h:2,roof:'#8a6a2f',wall:'#e3d8bf'},
+  {name:'乔家丹铺',x:12,y:6,w:2,h:2,roof:'#3d7f6d',wall:'#e1dcc9'},
+  {name:'万通商会',x:16,y:6,w:2,h:2,roof:'#5b4a7a',wall:'#e0d8c8'},
+  {name:'客栈',x:2,y:11,w:4,h:2,roof:'#6b4a35',wall:'#e4d8c2'}];
+const STALLS=[{x:6,y:6,key:'s1'},{x:8,y:6,key:'s2'}];
+const NUM='零一二三四五六七八九';
+const LV=n=>'炼气'+NUM[n]+'层';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=v=>(v>0?'+':'')+v;
+const pct=p=>Math.round(p*100)+'%';
+const TAG={u:'理解',o:'观察',r:'规则',m:'模型',c:'提交',w:'后台'};
+
+/* ---------------- state ---------------- */
+const S={day:1,stones:20,hp:30,maxhp:30,lvl:3,xp:0,weapon:{name:'木剑',atk:2},pills:1,tusk:0,fang:0,
+  rel:{shen:0,zhou:0,shi:0,lu:0,qiao:0,qian:0,heng:0},
+  market:1,stall2:true,stallSeen:true,danger:1,sectDays:180,
+  known:{doctor:false,beast2:false},flags:{},registered:false,
+  ev:0,px:10,py:12,cool:0,seed:20261120};
+const INIT=JSON.stringify(S);
+const LOG=[];
+const P={fx:10,fy:12,tx:10,ty:12,t:1,dir:'up'};
+const keys={};
+let mode='walk', talkId=null, lastLine='', lastYou='', foe=null, clog=[];
+
+function rnd(){ S.seed=(S.seed+0x6D2B79F5)|0; let t=S.seed; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; }
+function hsh(x,y,k){ let n=Math.imul(x+1,374761393)^Math.imul(y+1,668265263)^Math.imul(k+1,1274126177); n=Math.imul(n^(n>>>13),1274126177); return ((n^(n>>>16))>>>0)/4294967296; }
+
+/* ---------------- inspector log ---------------- */
+function ev(title,steps){ S.ev++; const id='ev_'+String(S.ev).padStart(4,'0'); LOG.unshift({id:id,title:title,day:S.day,steps:steps}); if(LOG.length>40) LOG.pop(); renderAll(); return id; }
+function renderLog(){ $('log').innerHTML=LOG.map(e=>'<li><div class="evh"><span>'+e.id+'</span><span>第 '+e.day+' 天</span><b>'+esc(e.title)+'</b></div><ol class="steps">'+
+  e.steps.map(s=>'<li><span class="tag t-'+s[0]+'">'+TAG[s[0]]+'</span><span class="txt">'+esc(s[1])+'</span></li>').join('')+'</ol></li>').join(''); }
+function renderHud(){ $('hud').innerHTML=[['日子','第 '+S.day+' 天'],['境界',LV(S.lvl)],['气血',S.hp+' / '+S.maxhp],['灵石',S.stones]].map(r=>'<div><dt>'+r[0]+'</dt><dd>'+r[1]+'</dd></div>').join(''); }
+function xpNeed(){ return S.lvl===3?4:S.lvl===4?6:99; }
+function renderChar(){
+  const bag=[]; if(S.pills) bag.push('回气丹 × '+S.pills); if(S.tusk) bag.push('山猪獠牙 × '+S.tusk); if(S.fang) bag.push('狼牙 × '+S.fang);
+  const know=['云崖宗半年后收徒，名额十个，炼气五层可以记名'];
+  if(S.stallSeen===false) know.push('陆家收了一个摊位');
+  if(S.known.doctor) know.push('城主府天天请丹师上门');
+  if(S.known.beast2) know.push('二阶的赤眼狼下到了山道口');
+  if(S.registered) know.push('你的名字在云崖宗的名册上');
+  $('pane-char').innerHTML='<dl class="sheet">'+
+    '<div><dt>境界</dt><dd>'+LV(S.lvl)+(S.lvl<5?'，修为 '+S.xp+' / '+xpNeed():'')+'</dd></div>'+
+    '<div><dt>气血</dt><dd>'+S.hp+' / '+S.maxhp+'</dd></div>'+
+    '<div><dt>灵石</dt><dd>'+S.stones+'</dd></div>'+
+    '<div><dt>武器</dt><dd>'+S.weapon.name+'，攻击 '+(3+S.weapon.atk)+'</dd></div>'+
+    '<div><dt>行囊</dt><dd>'+(bag.length?bag.join('，'):'空')+'</dd></div></dl>'+
+    '<h3>你知道的事</h3><ul class="know">'+know.map(k=>'<li>'+k+'</li>').join('')+'</ul>'+
+    '<p class="lead">每个行动者只能用自己知道的事。你知道得越多，对话里能说的就越多。</p>';
+}
+function renderWorld(){
+  const pos=(S.market+4)/8*100;
+  const unk=k=>'<span class="unk">'+(k?'玩家已知':'玩家未知')+'</span>';
+  $('pane-world').innerHTML='<p class="lead">四处冲突各自往前走。这里的数值是幕后的，玩家只能靠看和听去知道。</p><div class="tens">'+
+    '<article class="ten"><h3>陆、乔两家争坊市</h3><div class="bias"><span>陆家</span><span class="track"><span class="knob" style="left:'+pos+'%"></span></span><span>乔家</span></div>'+
+    '<p>每晚乔家往自己那边推一格。你在哪家买丹药、把灵材卖给谁，也会推它。推到 +3 陆家收一个摊位，回到 0 再支起来。现在 '+fmt(S.market)+'，'+(S.stall2?'两个摊位都开着':'陆家只剩一个摊位')+'。</p></article>'+
+    '<article class="ten"><h3>云崖宗收徒</h3><p>还有 '+S.sectDays+' 天，名额十个，炼气五层可以记名。你'+(S.registered?'已经记名':'还没记名')+'。</p></article>'+
+    '<article class="ten"><h3>城主交班'+(S.day>=2?unk(S.known.doctor):'')+'</h3><p>'+(S.day>=2?'城主府天天请丹师上门。知道的人只有钱三通和老周。':'还没有动静。')+'</p></article>'+
+    '<article class="ten"><h3>妖兽外逃'+(S.danger>=2?unk(S.known.beast2):'')+'</h3><p>'+(S.danger>=2?'二阶的赤眼狼下到了山道口。':'山道口只有一阶的獠牙山猪。')+'山里出了什么，账上没有，留作伏笔。</p></article></div>'+
+    '<h3 class="sub">各人对你的关系</h3><ul class="rels">'+Object.keys(NPC).map(k=>'<li><span>'+NPC[k].name+'</span><span>'+fmt(S.rel[k])+'</span></li>').join('')+'</ul>';
+}
+function renderAll(){ renderLog(); renderHud(); renderChar(); renderWorld(); }
+
+let toastT=0;
+function toast(msg){ const el=$('toast'); el.textContent=msg; el.hidden=false; clearTimeout(toastT); toastT=setTimeout(function(){ el.hidden=true; },4200); }
+
+/* ---------------- rules ---------------- */
+function pay(n){ if(S.stones<n) return false; S.stones-=n; return true; }
+function relc(id,d){ const b=S.rel[id]; S.rel[id]=Math.max(-5,Math.min(5,b+d)); return NPC[id].name+'对你的关系 '+fmt(b)+' → '+fmt(S.rel[id]); }
+function mk(d){ const b=S.market; S.market=Math.max(-4,Math.min(4,b+d)); return '坊市之争：偏向 '+fmt(b)+' → '+fmt(S.market)+'，正数偏乔家'; }
+function knowsOf(id){ const k=['收徒']; if(!S.stall2) k.push('陆家收摊'); if(S.day>=2&&(id==='qian'||id==='zhou')) k.push('城主府请丹师'); if(S.danger>=2&&(id==='shi'||id==='qian')) k.push('二阶妖兽下山'); return k; }
+function hear(id,set){ if(S.stall2||S.stallSeen===false||!set[id]) return null; S.stallSeen=false; return ['c','玩家从对话里得知：陆家收了一个摊位']; }
+const GREET_TELLS={lu:1,qiao:1}, TOPIC_TELLS={heng:1,qiao:1};
+
+function buyPill(shop){ const price=shop==='qiao'?3:5, n=NPC[shop];
+  if(!pay(price)){ lastLine=shop==='qiao'?'三块灵石，少一块也不成。':'五块灵石。手头紧的话，改日再来。';
+    ev('买回气丹 · 没成',[['u','意图：向'+n.name+'买回气丹'],['r','前提不满足：灵石 '+S.stones+'，要 '+price],['m','用世界里的理由回绝，示意文本'],['c','没有改动，不记交易']]); return; }
+  S.pills++;
+  const st=[['u','意图：向'+n.name+'买回气丹'],['r','灵石 '+(S.stones+price)+' → '+S.stones+'，'+(shop==='qiao'?'乔家丹铺':'陆家')+' +'+price+'，回气丹 +1'],['r',mk(shop==='qiao'?1:-1)]];
+  const key='buy_'+shop+'_'+S.day; if(!S.flags[key]){ S.flags[key]=1; st.push(['r',relc(shop,1)]); }
+  st.push(['m','掌柜的一句话，示意文本'],['c','记一条 trade 事件，钱和物品两边对得上']);
+  lastLine=shop==='qiao'?'拿好。下回来，我给你留新出炉的。':'陆家的丹，药力足。多谢照顾。';
+  ev('买回气丹 · '+n.name,st); }
+function sell(item,to){ const price={tusk:{lu:6,qian:8},fang:{lu:9,qian:12}}[item][to], nm=item==='tusk'?'山猪獠牙':'狼牙', n=NPC[to];
+  S[item]--; S.stones+=price;
+  const st=[['u','意图：把'+nm+'卖给'+n.name],['r',nm+' -1，灵石 '+(S.stones-price)+' → '+S.stones+'，对方账上 -'+price]];
+  if(to==='lu'){ st.push(['r',mk(-2)]); st.push(['r',relc('lu',1)]); lastLine='好东西。有了这个，新一炉丹就能开火了。'; }
+  else lastLine='成色不错。'+price+' 块灵石，你点一点。';
+  st.push(['m','收货的一句话，示意文本'],['c','记一条 trade 事件']); ev('卖'+nm+' · '+n.name,st); }
+function buySword(){
+  if(!pay(18)){ lastLine='十八块灵石，一块不能少。攒够了再来。'; ev('买青钢剑 · 没成',[['u','意图：买青钢剑'],['r','前提不满足：灵石 '+S.stones+'，要 18'],['m','用世界里的理由回绝，示意文本'],['c','没有改动']]); return; }
+  S.weapon={name:'青钢剑',atk:5}; lastLine='青钢剑，一阶法器里的硬货。山猪的皮挡不住它。';
+  ev('买青钢剑 · 钱三通',[['u','意图：买青钢剑'],['r','灵石 '+(S.stones+18)+' → '+S.stones+'，万通商会 +18'],['r','换上武器：木剑 → 青钢剑，攻击 5 → 8'],['m','掌柜的一句话，示意文本'],['c','记一条 trade 事件']]); }
+function buyRumor(){ const c=[]; if(S.day>=2&&!S.known.doctor) c.push('doctor'); if(S.danger>=2&&!S.known.beast2) c.push('beast2'); if(S.stall2!==S.stallSeen) c.push('stall');
+  if(!c.length){ lastLine='今天没有值钱的消息。灵石你留着。'; ev('打听消息 · 钱三通',[['u','意图：买消息'],['o','钱三通知道的事里，没有玩家还不知道的'],['m','照实说没有，示意文本'],['c','没有改动']]); return; }
+  if(!pay(2)){ lastLine='消息两块灵石一条。先凑钱。'; ev('打听消息 · 没成',[['u','意图：买消息'],['r','前提不满足：灵石 '+S.stones+'，要 2'],['c','没有改动']]); return; }
+  const k=c[0]; let txt;
+  if(k==='doctor'){ S.known.doctor=true; txt='城主府天天请丹师上门'; lastLine='城主府这几日天天请丹师上门。是谁病了，你自己想。'; }
+  else if(k==='beast2'){ S.known.beast2=true; txt='二阶的赤眼狼下到了山道口'; lastLine='山道口来了二阶的赤眼狼。猎户们都绕着走。'; }
+  else { S.stallSeen=S.stall2; txt=S.stall2?'陆家的摊位又开了':'陆家收了一个摊位'; lastLine=S.stall2?'陆家那个摊位又支起来了。':'陆家昨夜收了一个摊位，木板都钉上了。'; }
+  ev('打听消息 · 钱三通',[['u','意图：买消息'],['o','钱三通知道、玩家不知道的事：'+c.length+' 条'],['r','灵石 '+(S.stones+2)+' → '+S.stones+'，万通商会 +2'],['m','把这条事实说成一句话，示意文本'],['c','玩家得知：'+txt]]); }
+function sleep(){ const paid=pay(2), b=S.hp;
+  if(paid) S.hp=S.maxhp; else S.hp=Math.min(S.maxhp,S.hp+10);
+  ev('过夜 · 客栈',[['u','意图：在客栈过夜'],paid?['r','灵石 '+(S.stones+2)+' → '+S.stones+'，客栈 +2，气血 '+b+' → '+S.hp]:['r','灵石不够，睡柴房不收钱，气血 '+b+' → '+S.hp],['c','记一条 rest 事件，然后进入夜里的结算']]);
+  nextDay(); lastYou=''; lastLine=paid?'天亮了。昨夜睡得可好？':'柴房不收钱。天亮了，起来吧。'; }
+function nextDay(){ S.day++; S.sectDays--; S.cool=0; const st=[];
+  st.push(['w','乔家降价抢客。'+mk(1)]);
+  if(S.market>=3&&S.stall2){ S.stall2=false; st.push(['w','陆家撑不住，收了一个摊位，地图跟着变。玩家要走过去看见，或者听人说，才会知道']); }
+  else if(S.market<=0&&!S.stall2){ S.stall2=true; st.push(['w','陆家缓过来，摊位重新支起。同样要亲眼看见或听说才知道']); }
+  if(S.day===2) st.push(['w','城主交班：城主府请了丹师上门。知道的人只有钱三通和老周']);
+  if(S.day===3){ S.danger=2; st.push(['w','妖兽外逃：二阶的赤眼狼下到山道口。知道的人只有石头和钱三通']); }
+  st.push(['w','云崖宗收徒：还有 '+S.sectDays+' 天']);
+  st.push(['c','每处变化各记一条事件。没被玩家感知的不叙述，也不弹通知']);
+  ev('夜里 · 世界自己走了一步',st); toast('第 '+S.day+' 天，清晨。'); }
+
+/* ---------------- people ---------------- */
+const NPC={
+  shen:{name:'沈砚',role:'云崖宗外院执事',x:6,y:4,robe:'#3f6f8f',
+    greet:function(){ return S.registered?'名册上有你。半年后山门见。':S.lvl>=5?'气息稳了。炼气五层，够格记名。':'云崖宗半年后开山门，名额十个。炼气五层以上的，可以来记名。'; },
+    opts:function(){ if(S.registered) return []; return [['我想记名',function(){
+      if(S.lvl>=5){ S.registered=true; lastLine='沈砚提笔，在名册上写下你的名字。';
+        ev('记名 · 云崖宗外院',[['u','意图：记名'],['r','前提满足：'+LV(S.lvl)+'，够炼气五层'],['r','名册 +1，剩余名额 9'],['m','一句叙述，示意文本'],['c','记一条事件。这是一条新的事实，全城迟早会知道']]); }
+      else { lastLine='你才'+LV(S.lvl)+'。到五层再来。';
+        ev('记名 · 没成',[['u','意图：记名'],['r','前提不满足：'+LV(S.lvl)+'，要炼气五层'],['m','用世界里的理由回绝，示意文本'],['c','没有改动']]); } }]]; }},
+  zhou:{name:'老周',role:'城主府门房',x:14,y:4,robe:'#7c3d33',
+    greet:function(){ return S.rel.zhou<0?'又是你。走远些。':'城主府不见外客。'; },
+    opts:function(){ const o=[]; if(S.known.doctor&&!S.flags.askedZhou) o.push(['听说府上在请丹师？',function(){ S.flags.askedZhou=1; lastLine='（他脸色一沉）谁跟你说的？这话别在外头讲。';
+      ev('试探 · 老周',[['u','意图：拿一条消息试探对方'],['o','这个选项只有在玩家知道「城主府请丹师」之后才出现'],['r',relc('zhou',-1)],['m','按他的立场写反应，示意文本'],['c','记一条 talk 事件。老周现在知道消息走漏了']]); }]); return o; }},
+  shi:{name:'石头',role:'猎户',x:12,y:3,robe:'#6b5a3a',
+    greet:function(){ return S.danger>=2?'昨夜有二阶的东西下到山道口了，赤眼的狼。没把握别往里走。':'山道口的獠牙山猪比往年多。你这身修为，去练练手正好。'; },
+    opts:function(){ return [['山里到底出了什么事',function(){ lastLine='不知道。往年它们不往外跑。';
+      ev('追问 · 石头',[['u','意图：追问妖兽外逃的原因'],['o','账上没有这条事实，谁都不知道'],['m','照实说不知道，示意文本'],['c','记一条 talk 事件。原因留作伏笔，以后由世界自己长出来']]); }]]; }},
+  lu:{name:'陆怀山',role:'陆家管事',x:5,y:7,robe:'#8a6a2f',
+    greet:function(){ return S.stall2?'陆家的回气丹，五块灵石一枚，祖传的方子。':'（他看了一眼钉上木板的摊位）再这么下去，陆家在城南就站不住了。丹药还卖，五块。'; },
+    opts:function(){ const o=[['买一枚回气丹，5 灵石',function(){ buyPill('lu'); }]]; if(S.tusk>0) o.push(['卖山猪獠牙，6 灵石',function(){ sell('tusk','lu'); }]); if(S.fang>0) o.push(['卖狼牙，9 灵石',function(){ sell('fang','lu'); }]); return o; }},
+  qiao:{name:'乔青禾',role:'乔家丹师',x:14,y:7,robe:'#3d7f6d',
+    greet:function(){ return S.stall2?'新出炉的回气丹，三块灵石一枚。陆家还卖五块呢。':'听说陆家又收了一个摊子。要丹药么，三块。'; },
+    opts:function(){ return [['买一枚回气丹，3 灵石',function(){ buyPill('qiao'); }]]; }},
+  qian:{name:'钱三通',role:'万通商会执事',x:18,y:7,robe:'#5b4a7a',
+    greet:function(){ return '万通商会，童叟无欺。收灵材，卖法器，也卖消息。'; },
+    opts:function(){ const o=[]; if(S.weapon.name!=='青钢剑') o.push(['买青钢剑，18 灵石',buySword]); if(S.tusk>0) o.push(['卖山猪獠牙，8 灵石',function(){ sell('tusk','qian'); }]); if(S.fang>0) o.push(['卖狼牙，12 灵石',function(){ sell('fang','qian'); }]); o.push(['买一条消息，2 灵石',buyRumor]); return o; }},
+  heng:{name:'阿蘅',role:'客栈老板娘',x:6,y:12,robe:'#a04a5a',
+    greet:function(){ return '住店两块灵石一晚。没钱也有柴房。'; },
+    opts:function(){ return [['住下，过一天',sleep]]; }}
+};
+/* free text: [line, 0 = nothing on their ledger, 1 = used a fact they know, 2 = knows but will not say] */
+const SAY={
+  shen:{lord:function(){return ['城主府的事，宗门不过问。',0];},beast:function(){return [S.danger>=2?'山里的动静，宗门自会处置。你管好自己的修行。':'山里一向如此。',0];},sect:function(){return ['半年后开山门，名额十个。炼气五层来记名。',1];},market:function(){return ['坊市的买卖与宗门无关。',0];},other:function(){return ['修行人少说闲话。',0];}},
+  zhou:{lord:function(){return S.day>=2?['不该问的别问。',2]:['城主好得很。',0];},beast:function(){return ['那是猎户的事，去问石头。',0];},sect:function(){return ['外院在西北角，自己去。',1];},market:function(){return ['陆家乔家怎么争，府里都看着。',0];},other:function(){return ['没事别在府门口晃。',0];}},
+  shi:{lord:function(){return ['城主？我一个打猎的，够不着。',0];},beast:function(){return [S.danger>=2?'赤眼狼，二阶。昨夜下到山道口的。':'山猪多了，别的还没见着。',1];},sect:function(){return ['听说半年后收人。我这把年纪是没指望了。',1];},market:function(){return ['我的皮子都卖给万通，价钱公道。',0];},other:function(){return ['这我可说不上来。',0];}},
+  lu:{lord:function(){return ['城主府的事，轮不到我们买卖人议论。',0];},beast:function(){return ['山里不太平，灵材倒是好收了。你要是打到獠牙，拿来给我。',0];},sect:function(){return ['陆家也有子弟想去试试。名额就十个。',1];},market:function(){return [S.market>=2?'乔家那位炼丹师来了以后，客人都往东边去了。':S.market<=0?'这几天回头客多了些。':'还撑得住。',1];},other:function(){return ['这个我不清楚。',0];}},
+  qiao:{lord:function(){return ['不清楚。我只管炼丹。',0];},beast:function(){return ['妖兽多了，灵材就便宜，炼丹的求之不得。',0];},sect:function(){return ['云崖宗看不上丹师，我不去凑热闹。',1];},market:function(){return [S.stall2?'陆家是老字号，可惜方子几十年没变。':'陆家又收了一个摊子。买卖嘛，各凭本事。',1];},other:function(){return ['这我可答不上。要丹药倒是有。',0];}},
+  qian:{lord:function(){return S.day>=2?['这是要花灵石的消息。',2]:['城主府近来没什么动静。',0];},beast:function(){return S.danger>=2?['山道口的事？那也是要花灵石的消息。',2]:['山猪多，獠牙的价钱还稳。',1];},sect:function(){return ['半年后，十个名额。万通不掺和宗门的事。',1];},market:function(){return ['两家谁赢，万通都照做生意。',0];},other:function(){return ['不值钱的话，我不说。',0];}},
+  heng:{lord:function(){return ['城主府的事，我一个开店的哪里晓得。',0];},beast:function(){return ['猎户们说山里不太平。别的我不清楚。',0];},sect:function(){return ['住店的后生都在说，半年后云崖宗收人。',1];},market:function(){return [S.stall2?'还不是陆家乔家抢生意，天天如此。':'陆家收了一个摊子，街坊都在说。',1];},other:function(){return ['这我可不晓得。',0];}}
+};
+const TOPIC=[['lord',/城主|丹师|交班|病/],['beast',/妖|兽|山|狼|猪|危险/],['sect',/宗|收徒|云崖|名额|记名/],['market',/陆|乔|坊市|丹|生意|摊/]];
+const TOPICNAME={lord:'城主府',beast:'山里的妖兽',sect:'云崖宗收徒',market:'坊市生意',other:'别的'};
+
+function openTalk(id){ for(const k in keys) keys[k]=false; mode='talk'; talkId=id; lastYou=''; const n=NPC[id]; const extra=[];
+  if(id==='shi'&&S.danger>=2&&!S.known.beast2){ S.known.beast2=true; extra.push(['c','玩家从对话里得知：二阶的赤眼狼下到了山道口']); }
+  const h=hear(id,GREET_TELLS); if(h) extra.push(h);
+  lastLine=n.greet();
+  ev('交谈 · '+n.name,[['u','走到'+n.name+'身边，开口搭话'],['o',n.name+'这一刻能用的东西：对你的关系 '+fmt(S.rel[id])+'，知道的事 '+knowsOf(id).length+' 条'],['m','按这些写开场白，示意文本']].concat(extra,[['c','记一条 talk 事件，硬状态没有改动']]));
+  renderSlot(); }
+function closeTalk(){ mode='walk'; talkId=null; renderSlot(); }
+function freeSay(v){ const n=NPC[talkId]; let t='other'; for(let i=0;i<TOPIC.length;i++){ if(TOPIC[i][1].test(v)){ t=TOPIC[i][0]; break; } }
+  const r=SAY[talkId][t](); lastYou=v; lastLine=r[0];
+  const st=[['u','自由输入。解析出的话题：'+TOPICNAME[t]+'。示意里用关键词，真实版本用解析算子'],
+    ['o',r[1]===1?n.name+'知道相关的事，可以说':r[1]===2?n.name+'知道，但按规则不白说，关系或价钱不够':n.name+'的账上没有相关的事，只能说不知道或岔开'],
+    ['m','按上面的结论写台词，示意文本']];
+  const h=t==='market'?hear(talkId,TOPIC_TELLS):null; if(h) st.push(h);
+  st.push(['c','记一条 talk 事件，硬状态没有改动']); ev('交谈 · '+n.name,st); renderSlot(); }
+
+/* ---------------- combat ---------------- */
+function hitP(a,b){ return Math.max(0.3,Math.min(0.95,0.75+0.08*(a-b))); }
+function startFight(){ for(const k in keys) keys[k]=false;
+  const two=S.danger>=2&&rnd()<0.6;
+  foe=two?{name:'赤眼狼',tier:'二阶妖兽',lvl:5,hp:26,max:26,atk:6,drop:'fang',xp:3}:{name:'獠牙山猪',tier:'一阶妖兽',lvl:2,hp:16,max:16,atk:4,drop:'tusk',xp:2};
+  mode='fight'; clog=[foe.name+'从草里冲了出来。']; S.flags.fought=1;
+  ev('遭遇 · '+foe.name,[['w','山道是遭遇区。山道口现在的危险度：'+(S.danger>=2?'二阶':'一阶')],['r','掷骰决定来的是什么：'+foe.name+'，'+foe.tier+'，相当于'+LV(foe.lvl)],['c','记一条 encounter 事件']]);
+  renderSlot(); }
+function levelUp(){ if(S.lvl>=5||S.xp<xpNeed()) return ''; S.xp-=xpNeed(); S.lvl++; S.maxhp+=5; S.hp=S.maxhp; return '修为满了，突破到'+LV(S.lvl)+'，气血上限 +5。小境界没有失败率，这写在世界观数据里'; }
+function fightAct(kind){ if(mode!=='fight'||!foe) return; const st=[]; let title='';
+  if(kind==='atk'){ const p=hitP(S.lvl,foe.lvl), r=rnd(); title='出手 · '+foe.name;
+    st.push(['u','意图：攻击'+foe.name]);
+    st.push(['r','命中率 '+pct(p)+' = 75% + 8% × 境界差 '+fmt(S.lvl-foe.lvl)+'。掷骰 '+r.toFixed(2)+(r<p?'，命中':'，落空')]);
+    if(r<p){ const d=3+S.weapon.atk+Math.floor(rnd()*3)-1; foe.hp=Math.max(0,foe.hp-d); st.push(['r','伤害 '+d+' = 基础 3 + '+S.weapon.name+' '+S.weapon.atk+'，上下浮动 1。'+foe.name+'气血剩 '+foe.hp]); clog.push('你一剑砍中，'+foe.name+'掉了 '+d+' 点气血。'); }
+    else clog.push('你一剑落空。'); }
+  else if(kind==='pill'){ if(S.pills<=0) return; S.pills--; const b=S.hp; S.hp=Math.min(S.maxhp,S.hp+12); title='服丹';
+    st.push(['u','意图：服用回气丹']); st.push(['r','回气丹 -1，气血 '+b+' → '+S.hp]); clog.push('你吞下一枚回气丹，气血回了 '+(S.hp-b)+' 点。'); }
+  else { const p=Math.max(0.2,Math.min(0.9,0.6+0.08*(S.lvl-foe.lvl))), r=rnd(); title='撤退';
+    st.push(['u','意图：撤回城门']); st.push(['r','脱身率 '+pct(p)+'。掷骰 '+r.toFixed(2)+(r<p?'，脱身':'，被缠住')]);
+    if(r<p){ st.push(['m','一句撤退的叙述，示意文本']); st.push(['c','记一条 flee 事件，位置回到城门里']); ev(title,st); endFight('run'); return; }
+    clog.push('你想退，'+foe.name+'堵住了路。'); }
+  if(foe.hp<=0){ S[foe.drop]++; S.xp+=foe.xp;
+    st.push(['r','战利品：'+(foe.drop==='tusk'?'山猪獠牙':'狼牙')+' +1，来源是这头妖兽。修为 +'+foe.xp]);
+    const up=levelUp(); if(up) st.push(['r',up]);
+    st.push(['m','战后一句叙述，示意文本']); st.push(['c','记一条 combat 事件']); ev(title,st); endFight('win'); return; }
+  const p2=hitP(foe.lvl,S.lvl), r2=rnd();
+  if(r2<p2){ const d2=foe.atk+Math.floor(rnd()*3)-1; S.hp=Math.max(0,S.hp-d2); st.push(['r',foe.name+'反击：命中率 '+pct(p2)+'，掷骰 '+r2.toFixed(2)+'，命中，你掉 '+d2+' 点气血']); clog.push(foe.name+'撞上来，你掉了 '+d2+' 点气血。'); }
+  else { st.push(['r',foe.name+'反击：命中率 '+pct(p2)+'，掷骰 '+r2.toFixed(2)+'，落空']); clog.push(foe.name+'扑了个空。'); }
+  if(S.hp<=0){ st.push(['r','气血归零，败。按规则由猎户石头背回客栈，付他脚钱']); ev(title,st); endFight('lose'); return; }
+  st.push(['c','这一回合记一条 combat 事件']); ev(title,st); renderSlot(); }
+function place(x,y,dir){ S.px=x; S.py=y; P.fx=P.tx=x; P.fy=P.ty=y; P.t=1; P.dir=dir; }
+function endFight(kind){ const f=foe; foe=null; mode='walk'; S.cool=2;
+  if(kind==='win'){ toast('你放倒了'+f.name+'，'+(f.drop==='tusk'?'割下一对獠牙。':'拔下一枚狼牙。')); }
+  else if(kind==='run'){ place(10,3,'down'); toast('你退回了城门里。'); }
+  else { const fee=Math.min(3,S.stones); S.stones-=fee; S.hp=10; place(7,11,'down');
+    ev('败退 · 被背回客栈',[['r','灵石 '+(S.stones+fee)+' → '+S.stones+'，石头 +'+fee+'。气血回到 10。位置：客栈门外'],['m','醒来时的一段叙述，示意文本'],['c','记一条事件，然后进入夜里的结算']]);
+    nextDay(); toast('你醒在客栈的柴房里。石头把你背了回来，收了 '+fee+' 块灵石的脚钱。'); }
+  renderSlot(); renderAll(); }
+
+/* ---------------- dialogue / combat box ---------------- */
+function renderSlot(){ const el=$('slot');
+  if(mode==='walk'){ el.hidden=true; el.innerHTML=''; return; }
+  el.hidden=false; el.classList.toggle('top',S.py>6);
+  if(mode==='talk'){ const n=NPC[talkId], opts=n.opts();
+    el.innerHTML='<div class="who"><span class="name">'+n.name+'</span><span class="role">'+n.role+'</span><span class="rel">对你的关系 '+fmt(S.rel[talkId])+'</span></div>'+
+      (lastYou?'<p class="you">你：'+esc(lastYou)+'</p>':'')+'<p class="line">'+esc(lastLine)+'</p><div class="opts">'+
+      opts.map(function(o,i){ return '<button type="button" data-i="'+i+'">'+esc(o[0])+'</button>'; }).join('')+'<button type="button" data-i="bye">告辞</button></div>'+
+      '<form class="say" id="sayf"><input id="say-input" autocomplete="off" maxlength="40" aria-label="直接对他说话" placeholder="也可以直接打字，比如：陆家最近怎么样"><button type="submit">说</button></form>'+
+      '<small class="note">示意：台词是写好的例句。真实版本里由模型按这个人知道的事现写。</small>';
+    el.querySelectorAll('.opts button').forEach(function(b){ b.addEventListener('click',function(){ const i=b.dataset.i; if(i==='bye'){ closeTalk(); return; } const o=opts[+i]; lastYou=o[0]; o[1](); if(mode==='talk') renderSlot(); }); });
+    $('sayf').addEventListener('submit',function(e){ e.preventDefault(); const v=$('say-input').value.trim(); if(v) freeSay(v); });
+    const f=el.querySelector('.opts button'); if(f) f.focus({preventScroll:true});
+  } else if(mode==='fight'&&foe){
+    el.innerHTML='<div class="bars">'+
+      '<div class="bar foe"><span><b>'+foe.name+'</b> '+foe.tier+'</span><span class="track"><span class="fill" style="width:'+(foe.hp/foe.max*100)+'%"></span></span><span class="num">'+foe.hp+' / '+foe.max+'</span></div>'+
+      '<div class="bar"><span><b>你</b> '+LV(S.lvl)+'</span><span class="track"><span class="fill" style="width:'+(S.hp/S.maxhp*100)+'%"></span></span><span class="num">'+S.hp+' / '+S.maxhp+'</span></div></div>'+
+      '<ul class="clog">'+clog.slice(-3).map(function(l){ return '<li>'+esc(l)+'</li>'; }).join('')+'</ul>'+
+      '<div class="opts"><button type="button" data-a="atk">攻击</button><button type="button" data-a="pill"'+(S.pills?'':' disabled')+'>服回气丹，还有 '+S.pills+' 枚</button><button type="button" data-a="run">撤退</button></div>'+
+      '<small class="note">数字全由规则结算，掷骰带种子。幕后一栏能看到每一步怎么算的。</small>';
+    el.querySelectorAll('[data-a]').forEach(function(b){ b.addEventListener('click',function(){ fightAct(b.dataset.a); }); });
+    const f=el.querySelector('[data-a="atk"]'); if(f) f.focus({preventScroll:true});
+  }
+}
+
+/* ---------------- movement ---------------- */
+const DIRS={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+function blocked(x,y){ if(x<0||y<0||x>=W||y>=H) return true; const c=MAP[y][x]; if(c==='T'||c==='w'||c==='~') return true;
+  for(let i=0;i<BLD.length;i++){ const b=BLD[i]; if(x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h) return true; }
+  for(let i=0;i<STALLS.length;i++){ if(STALLS[i].x===x&&STALLS[i].y===y) return true; }
+  for(const k in NPC){ if(NPC[k].x===x&&NPC[k].y===y) return true; }
+  return false; }
+function wantDir(){ return keys.up?'up':keys.down?'down':keys.left?'left':keys.right?'right':null; }
+function checkSight(){ if(S.stallSeen!==S.stall2&&Math.abs(S.px-8)+Math.abs(S.py-6)<=4){ S.stallSeen=S.stall2;
+  toast(S.stall2?'你看见陆家的摊位又支起来了。':'你看见陆家的一个摊位钉上了木板。');
+  ev('感知 · 亲眼看见',[['o','进入视野：'+(S.stall2?'陆家的摊位重新开张':'陆家的第二个摊位已经关了')],['m','把看到的写进场景描述，示意文本'],['c','玩家得知这条事实，之后和人交谈可以提到它']]); } }
+function arrived(){ const c=MAP[S.py][S.px];
+  if(c==='m'){ if(S.cool>0) S.cool--; else if(!S.flags.fought||rnd()<0.5){ startFight(); return; } }
+  checkSight(); }
+function update(dt){
+  if(P.t<1){ P.t=Math.min(1,P.t+dt/130); if(P.t>=1){ P.fx=P.tx; P.fy=P.ty; S.px=P.tx; S.py=P.ty; arrived(); } return; }
+  if(mode!=='walk') return; const d=wantDir(); if(!d) return; P.dir=d;
+  const nx=S.px+DIRS[d][0], ny=S.py+DIRS[d][1]; if(blocked(nx,ny)) return;
+  P.fx=S.px; P.fy=S.py; P.tx=nx; P.ty=ny; P.t=0; }
+function nearNpc(){ const d=DIRS[P.dir], fx=S.px+d[0], fy=S.py+d[1]; let best=null;
+  for(const k in NPC){ const n=NPC[k]; if(Math.abs(n.x-S.px)+Math.abs(n.y-S.py)===1){ if(n.x===fx&&n.y===fy) return k; if(!best) best=k; } }
+  return best; }
+function interact(){ if(mode!=='walk'||P.t<1) return; const k=nearNpc(); if(k) openTalk(k); else toast('旁边没有人。走到人身边再试。'); }
+
+/* ---------------- drawing ---------------- */
+const cv=$('cv'), ctx=cv.getContext('2d');
+const DPR=Math.min(2,window.devicePixelRatio||1);
+cv.width=W*T*DPR; cv.height=H*T*DPR; ctx.setTransform(DPR,0,0,DPR,0,0);
+const REDUCED=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function tile(c,x,y,t){ const X=x*T, Y=y*T;
+  if(c==='~'){ ctx.fillStyle='#6fa3c4'; ctx.fillRect(X,Y,T,T); ctx.strokeStyle='#a9cde0'; ctx.lineWidth=1.5;
+    for(let i=0;i<2;i++){ const yy=Y+10+i*13, off=Math.sin(t*1.5+x*0.9+i*2)*3; ctx.beginPath(); ctx.moveTo(X+6+off,yy); ctx.quadraticCurveTo(X+12+off,yy-3,X+18+off,yy); ctx.stroke(); } return; }
+  if(c==='b'){ ctx.fillStyle='#a67c4e'; ctx.fillRect(X,Y,T,T); ctx.strokeStyle='#7f5c36'; ctx.lineWidth=1;
+    for(let i=1;i<4;i++){ ctx.beginPath(); ctx.moveTo(X,Y+i*8+0.5); ctx.lineTo(X+T,Y+i*8+0.5); ctx.stroke(); }
+    ctx.fillStyle='#6e4f2f'; if(x===10) ctx.fillRect(X,Y,3,T); else ctx.fillRect(X+T-3,Y,3,T); return; }
+  if(c==='w'){ ctx.fillStyle='#8f8b84'; ctx.fillRect(X,Y,T,T); ctx.fillStyle='#a5a19a'; ctx.fillRect(X,Y,T,7); ctx.fillStyle='#7a766f';
+    ctx.fillRect(X,Y+7,T,1); ctx.fillRect(X+((x+y)%2?8:20),Y+8,1,12); ctx.fillRect(X,Y+20,T,1); ctx.fillRect(X+((x+y)%2?22:6),Y+21,1,11); return; }
+  if(c==='r'||c==='G'){ ctx.fillStyle='#cdb88f'; ctx.fillRect(X,Y,T,T); ctx.fillStyle='#b9a377';
+    for(let k=0;k<3;k++) ctx.fillRect(X+Math.floor(hsh(x,y,k)*28),Y+Math.floor(hsh(x,y,k+7)*28),3,2);
+    if(c==='G'){ ctx.fillStyle='#6f4a36'; if(x===10) ctx.fillRect(X,Y,6,T); else ctx.fillRect(X+T-6,Y,6,T); ctx.fillStyle='#7c3d33'; ctx.fillRect(X,Y,T,7); } return; }
+  if(c==='m'){ ctx.fillStyle='#b5ab93'; ctx.fillRect(X,Y,T,T); ctx.fillStyle='#928b7c'; ctx.beginPath(); ctx.ellipse(X+8+hsh(x,y,1)*14,Y+10+hsh(x,y,2)*12,4,2.5,0,0,7); ctx.fill();
+    ctx.strokeStyle='#6f8a5a'; ctx.lineWidth=1.5;
+    for(let k=0;k<2;k++){ const gx=X+6+hsh(x,y,3+k)*20, gy=Y+14+hsh(x,y,5+k)*14; ctx.beginPath(); ctx.moveTo(gx,gy); ctx.lineTo(gx-2,gy-7); ctx.moveTo(gx,gy); ctx.lineTo(gx+1,gy-8); ctx.moveTo(gx,gy); ctx.lineTo(gx+4,gy-6); ctx.stroke(); } return; }
+  ctx.fillStyle=y<2?'#7fa06c':'#8fb27a'; ctx.fillRect(X,Y,T,T);
+  ctx.strokeStyle='#7a9f66'; ctx.lineWidth=1;
+  for(let k=0;k<2;k++){ if(hsh(x,y,k)>0.45){ const gx=X+4+hsh(x,y,k+3)*24, gy=Y+9+hsh(x,y,k+5)*19; ctx.beginPath(); ctx.moveTo(gx,gy); ctx.lineTo(gx-1.5,gy-4); ctx.moveTo(gx,gy); ctx.lineTo(gx+2,gy-4); ctx.stroke(); } }
+  if(c==='f'){ const cols=['#e6c84f','#d9737a','#f3ead6']; for(let k=0;k<4;k++){ ctx.fillStyle=cols[k%3]; ctx.beginPath(); ctx.arc(X+6+hsh(x,y,k+9)*20,Y+6+hsh(x,y,k+13)*20,2,0,7); ctx.fill(); } }
+  if(c==='T'){ ctx.fillStyle='#6b4a2f'; ctx.fillRect(X+14,Y+18,4,11); ctx.fillStyle='#3f6b45'; ctx.beginPath(); ctx.arc(X+16,Y+13,12,0,7); ctx.fill(); ctx.fillStyle='#4f8155'; ctx.beginPath(); ctx.arc(X+13,Y+10,7,0,7); ctx.fill(); }
+}
+function stall(s){ const X=s.x*T, Y=s.y*T;
+  if(s.key==='s2'&&!S.stall2){ ctx.fillStyle='#9b948a'; ctx.fillRect(X+3,Y+6,26,22); ctx.strokeStyle='#6f695f'; ctx.lineWidth=1;
+    for(let i=1;i<4;i++){ ctx.beginPath(); ctx.moveTo(X+3,Y+6+i*5.5); ctx.lineTo(X+29,Y+6+i*5.5); ctx.stroke(); }
+    ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(X+5,Y+8); ctx.lineTo(X+27,Y+26); ctx.moveTo(X+27,Y+8); ctx.lineTo(X+5,Y+26); ctx.stroke(); return; }
+  ctx.fillStyle='#9a6b3f'; ctx.fillRect(X+3,Y+16,26,11); ctx.fillStyle='#6e4b2c'; ctx.fillRect(X+3,Y+27,3,4); ctx.fillRect(X+26,Y+27,3,4);
+  const g=['#d9737a','#e6c84f','#7fb8a4']; for(let i=0;i<3;i++){ ctx.fillStyle=g[i]; ctx.beginPath(); ctx.arc(X+9+i*7,Y+19,2.5,0,7); ctx.fill(); }
+  for(let i=0;i<5;i++){ ctx.fillStyle=i%2?'#f0e6d2':'#b93a2b'; ctx.fillRect(X+1+i*6,Y+3,6,9); }
+  ctx.fillStyle='#6e4b2c'; ctx.fillRect(X+1,Y+12,30,2); }
+function building(b){ const X=b.x*T, Y=b.y*T, w=b.w*T, h=b.h*T, rh=Math.round(h*0.5);
+  ctx.fillStyle=b.wall; ctx.fillRect(X+2,Y+rh-2,w-4,h-rh+2); ctx.strokeStyle='#5d564a'; ctx.lineWidth=1; ctx.strokeRect(X+2.5,Y+rh-1.5,w-5,h-rh+1);
+  ctx.fillStyle=b.roof; ctx.beginPath(); ctx.moveTo(X-3,Y+rh); ctx.lineTo(X+8,Y+2); ctx.lineTo(X+w-8,Y+2); ctx.lineTo(X+w+3,Y+rh); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.22)'; ctx.beginPath();
+  for(let i=1;i<b.w*2;i++){ const xx=X+i*(w/(b.w*2)); ctx.moveTo(xx,Y+5); ctx.lineTo(xx+(xx<X+w/2?-3:xx>X+w/2?3:0),Y+rh-1); } ctx.stroke();
+  ctx.fillStyle='rgba(0,0,0,.3)'; ctx.fillRect(X+8,Y+1,w-16,3);
+  ctx.fillStyle='#4a3626'; ctx.fillRect(X+w/2-7,Y+h-15,14,15);
+  ctx.font='12px "ZCOOL XiaoWei","Noto Sans SC",sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  const tw=ctx.measureText(b.name).width+10; ctx.fillStyle='#2b2a28'; ctx.fillRect(X+w/2-tw/2,Y+rh+1,tw,15); ctx.fillStyle='#f2eee4'; ctx.fillText(b.name,X+w/2,Y+rh+9); }
+function person(X,Y,robe,dir,isPlayer,t){ const bob=isPlayer?(P.t<1?-Math.sin(P.t*Math.PI)*2:0):Math.sin(t*2+X*0.1)*0.6; const cx=X+16, by=Y+bob;
+  ctx.fillStyle='rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(cx,Y+28,8,3,0,0,7); ctx.fill();
+  ctx.fillStyle=robe; rr(cx-7,by+13,14,14,4); ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.35)'; ctx.fillRect(cx-1,by+14,2,12);
+  ctx.fillStyle='#f0d2b0'; ctx.beginPath(); ctx.arc(cx,by+9,6,0,7); ctx.fill();
+  ctx.fillStyle='#2b2422'; ctx.beginPath(); ctx.arc(cx,by+7,6,Math.PI,0); ctx.fill(); ctx.beginPath(); ctx.arc(cx,by+2,2.5,0,7); ctx.fill();
+  if(dir==='down'){ ctx.fillRect(cx-3,by+9,1.5,2); ctx.fillRect(cx+1.5,by+9,1.5,2); }
+  else if(dir==='left'){ ctx.fillRect(cx-4,by+9,1.5,2); }
+  else if(dir==='right'){ ctx.fillRect(cx+2.5,by+9,1.5,2); }
+  else { ctx.beginPath(); ctx.arc(cx,by+8.5,6,0,7); ctx.fill(); }
+  if(isPlayer){ ctx.strokeStyle=S.weapon.name==='青钢剑'?'#bfe3ea':'#b08a5a'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(cx+8,by+25); ctx.lineTo(cx+12,by+10); ctx.stroke(); } }
+function beast(X,Y,f,t){ const cx=X+16, cy=Y+17+Math.sin(t*6)*1.2, wolf=f.name==='赤眼狼';
+  ctx.fillStyle='rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(cx,Y+28,11,3,0,0,7); ctx.fill();
+  ctx.fillStyle=wolf?'#5a5f6a':'#6b4a3a'; ctx.beginPath(); ctx.ellipse(cx,cy,12,8,0,0,7); ctx.fill(); ctx.beginPath(); ctx.ellipse(cx,cy+7,7,6,0,0,7); ctx.fill();
+  if(wolf){ ctx.beginPath(); ctx.moveTo(cx-7,cy+3); ctx.lineTo(cx-9,cy-4); ctx.lineTo(cx-3,cy+2); ctx.fill(); ctx.beginPath(); ctx.moveTo(cx+7,cy+3); ctx.lineTo(cx+9,cy-4); ctx.lineTo(cx+3,cy+2); ctx.fill();
+    ctx.fillStyle='#e0452f'; ctx.fillRect(cx-4,cy+6,2,2); ctx.fillRect(cx+2,cy+6,2,2); }
+  else { ctx.fillStyle='#f3ead6'; ctx.fillRect(cx-6,cy+9,2,5); ctx.fillRect(cx+4,cy+9,2,5); ctx.fillStyle='#1d1a18'; ctx.fillRect(cx-3,cy+6,2,2); ctx.fillRect(cx+1,cy+6,2,2); } }
+function pill(text,cx,y,bg){ ctx.font='11px "Noto Sans SC","PingFang SC",sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+  const w=ctx.measureText(text).width+8, x=Math.max(2,Math.min(W*T-w-2,cx-w/2)); ctx.fillStyle=bg; rr(x,y-8,w,15,3); ctx.fill(); ctx.fillStyle='#f2eee4'; ctx.fillText(text,x+w/2,y); }
+function draw(now){ const t=REDUCED?0:now/1000;
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) tile(MAP[y][x],x,y,t);
+  for(let i=0;i<STALLS.length;i++) stall(STALLS[i]);
+  for(let i=0;i<BLD.length;i++) building(BLD[i]);
+  const ents=[];
+  for(const k in NPC){ const n=NPC[k]; ents.push({y:n.y,f:function(){ person(n.x*T,n.y*T,n.robe,'down',false,t); }}); }
+  const px=(P.fx+(P.tx-P.fx)*P.t)*T, py=(P.fy+(P.ty-P.fy)*P.t)*T;
+  ents.push({y:py/T,f:function(){ person(px,py,'#2c5f8d',P.dir,true,t); }});
+  if(mode==='fight'&&foe){ const byy=S.py>0?S.py-1:S.py+1; ents.push({y:byy-0.01,f:function(){ beast(S.px*T,byy*T,foe,t); }}); }
+  ents.sort(function(a,b){ return a.y-b.y; }).forEach(function(e){ e.f(); });
+  pill('山道 · 妖兽出没',11*T,13,'rgba(37,40,43,.78)');
+  const near=(mode==='walk'&&P.t>=1)?nearNpc():null;
+  for(const k in NPC){ const n=NPC[k], d=Math.abs(n.x-S.px)+Math.abs(n.y-S.py);
+    if(d<=3||k===talkId) pill(k===near?n.name+' · 按 E':n.name,n.x*T+16,n.y*T-7,k===near?'#2c5f8d':'rgba(37,40,43,.78)'); } }
+
+/* ---------------- input ---------------- */
+const KEYMAP={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',w:'up',s:'down',a:'left',d:'right',W:'up',S:'down',A:'left',D:'right'};
+window.addEventListener('keydown',function(e){ const ae=document.activeElement, tag=ae&&ae.tagName||'';
+  if(tag==='INPUT'){ if(e.key==='Escape') ae.blur(); return; }
+  if(KEYMAP[e.key]){ if(mode==='walk'){ keys[KEYMAP[e.key]]=true; e.preventDefault(); } return; }
+  if(e.key==='e'||e.key==='E'){ interact(); e.preventDefault(); return; }
+  if((e.key===' '||e.key==='Enter')&&(ae===document.body||ae===cv||!ae)){ interact(); e.preventDefault(); return; }
+  if(e.key==='Escape'&&mode==='talk') closeTalk(); });
+window.addEventListener('keyup',function(e){ if(KEYMAP[e.key]) keys[KEYMAP[e.key]]=false; });
+window.addEventListener('blur',function(){ for(const k in keys) keys[k]=false; });
+document.querySelectorAll('#pad [data-d]').forEach(function(b){ const d=b.dataset.d;
+  const off=function(){ keys[d]=false; };
+  b.addEventListener('pointerdown',function(e){ e.preventDefault(); if(mode==='walk') keys[d]=true; });
+  b.addEventListener('pointerup',off); b.addEventListener('pointerleave',off); b.addEventListener('pointercancel',off); });
+$('pad-talk').addEventListener('click',interact);
+document.querySelectorAll('.tabs button').forEach(function(b){ b.addEventListener('click',function(){
+  document.querySelectorAll('.tabs button').forEach(function(x){ x.setAttribute('aria-selected',x===b?'true':'false'); });
+  ['log','char','world'].forEach(function(k){ $('pane-'+k).hidden=(b.dataset.tab!==k); }); }); });
+
+/* ---------------- boot ---------------- */
+function init(saved){
+  try{ if(saved&&saved.S&&typeof saved.S==='object'){ const fresh=JSON.parse(INIT); for(const k in fresh){ if(k in saved.S) S[k]=saved.S[k]; } } }catch(err){}
+  mode='walk'; talkId=null; foe=null; clog=[]; lastLine=''; lastYou='';
+  place(S.px,S.py,'up'); LOG.length=0;
+  LOG.push({id:'ev_0000',title:'开局',day:S.day,steps:[['w','读入世界观的核：青岩城，五方势力，四处冲突'],['w','玩家处境：炼气三层的散修，昨夜进城，身上有 20 块灵石、一把木剑、一枚回气丹'],['c','从这里起，每个动作都在这一栏留下一条事件']]});
+  renderAll(); renderSlot(); }
+$('reset').addEventListener('click',function(){ const fresh=JSON.parse(INIT); for(const k in S) delete S[k]; Object.assign(S,fresh); init({}); toast('重新开始。第 1 天，清晨。'); });
+let last=0;
+function frame(now){ const dt=Math.min(50,last?now-last:16); last=now; update(dt); draw(now); requestAnimationFrame(frame); }
+function start(saved){ init(saved||{}); requestAnimationFrame(frame); }
+try{ if(window.claude&&window.claude.hot&&typeof window.claude.hot.snapshot==='function') window.claude.hot.snapshot(function(){ return {S:JSON.parse(JSON.stringify(S))}; }); }catch(err){}
+if(window.claude&&window.claude.hot&&typeof window.claude.hot.ready==='function') window.claude.hot.ready(start);
+else start((window.claude&&window.claude.hot&&window.claude.hot.data)||{});
+})();
+</script>
+
+</body></html>

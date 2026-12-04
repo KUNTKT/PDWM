@@ -1,0 +1,48 @@
+{
+ "suite": {
+  "version": 1,
+  "seed": 0,
+  "scenarios": [
+   "s1_shopping_gossip",
+   "s3_provocation",
+   "s4_help_unemployed",
+   "s7_travel_and_return",
+   "s9_premise_viking",
+   "s11_affordances",
+   "s13_natural_player",
+   "s14_bot_merchant",
+   "s15_bot_romantic",
+   "s16_bot_detective",
+   "s17_bot_wanderer",
+   "s18_quests",
+   "s19_main_thread",
+   "s20_full_arc",
+   "s21_biographer",
+   "s22_bot_confidant"
+  ],
+  "judge": {
+   "model": "Qwen3-8B",
+   "absolute": "review.py (complaints by type, fun 1-10; chunks of 70 lines; temperature 0.3)",
+   "pairwise": "pairwise.py (A vs B per scenario, both orders, temperature 0; win rate and ties)"
+  },
+  "objective": "metrics.py: inputs, s/input, tok/input, front calls/input, fallbacks, validator hits, lore/bio/env authored vs template, confidences"
+ },
+ "hashes": {
+  "s1_shopping_gossip": "52cb6c21705da1a5",
+  "s3_provocation": "345c84fc19a9e43e",
+  "s4_help_unemployed": "405d5636e58b01f3",
+  "s7_travel_and_return": "a7972874d328b8dd",
+  "s9_premise_viking": "132ddbdfa46ac851",
+  "s11_affordances": "d396ed19948dd3fb",
+  "s13_natural_player": "ef8d21d9cbddd6a4",
+  "s14_bot_merchant": "f67176a7e76a2c32",
+  "s15_bot_romantic": "b5c4c8a9bb4b53e4",
+  "s16_bot_detective": "3c9af89af5975c66",
+  "s17_bot_wanderer": "e633e76bac04d810",
+  "s18_quests": "0b9923a9816e07e0",
+  "s19_main_thread": "2625286c6acad1b6",
+  "s20_full_arc": "9753f2f8433ae640",
+  "s21_biographer": "e7acbaf6a5c0ac55",
+  "s22_bot_confidant": "6fc53a9ce0c9dad7"
+ }
+}

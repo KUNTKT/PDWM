@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.DS_Store
+.play/
+playlog.jsonl
+
+# experiment outputs and local backups
+results/
+outputs/
+backup_*/
+v1_town_backup/
+
+# cluster job scripts and internal run reports (local paths and accounts)
+slurm_*.sh
+play_session.sh
+REPORT_*.md
